@@ -19,12 +19,17 @@ export type ObjectType =
 /**
  * Material types with predefined physics properties
  */
-export enum MaterialType {
-  WOOD = 'wood',
-  METAL = 'metal',
-  RUBBER = 'rubber',
-  PLASTIC = 'plastic',
-  STONE = 'stone',
+export type MaterialType = 'wood' | 'metal' | 'rubber' | 'plastic' | 'stone';
+
+/**
+ * Material properties for physics objects
+ */
+export interface MaterialProperties {
+  density: number;
+  friction: number;
+  restitution: number;
+  color: string;
+  name: string;
 }
 
 /**

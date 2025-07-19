@@ -23,17 +23,8 @@ import type {
 } from '@/lib/types/physics';
 
 import type { Result, AppError, ErrorType } from '@/lib/types/common';
-
-/**
- * Material properties for different material types
- */
-const MATERIAL_PROPERTIES = {
-  wood: { density: 0.6, friction: 0.4, restitution: 0.3 },
-  metal: { density: 7.8, friction: 0.1, restitution: 0.05 },
-  rubber: { density: 0.9, friction: 0.8, restitution: 0.9 },
-  plastic: { density: 0.9, friction: 0.3, restitution: 0.5 },
-  stone: { density: 2.5, friction: 0.6, restitution: 0.1 },
-} as const;
+import { MaterialService } from '@/lib/services/material-service';
+import { ValidationService } from '@/lib/services/validation-service';
 
 /**
  * Default physics engine configuration
@@ -141,7 +132,9 @@ export class PhysicsEngineService {
       }
 
       // Merge with defaults and material properties
-      const materialProps = MATERIAL_PROPERTIES[config.material];
+      const materialProps = MaterialService.getMaterialProperties(
+        config.material
+      );
       const properties: ObjectProperties = {
         ...DEFAULT_OBJECT_PROPERTIES,
         ...materialProps,
@@ -442,56 +435,19 @@ export class PhysicsEngineService {
   }
 
   /**
-   * Validate object configuration
+   * Validate object configuration using ValidationService
    */
   private validateObjectConfig(config: ObjectConfig): Result<void> {
-    const errors: string[] = [];
+    const validationResult = ValidationService.validateObjectConfig(config);
 
-    // Validate object type
-    const validTypes: ObjectType[] = [
-      'rectangle',
-      'circle',
-      'polygon',
-      'triangle',
-      'pentagon',
-      'star',
-      'rope',
-    ];
-    if (!validTypes.includes(config.type)) {
-      errors.push(`Invalid object type: ${config.type}`);
-    }
-
-    // Validate material
-    if (!Object.keys(MATERIAL_PROPERTIES).includes(config.material)) {
-      errors.push(`Invalid material type: ${config.material}`);
-    }
-
-    // Validate properties if provided
-    if (config.properties) {
-      const { size, density, friction, restitution } = config.properties;
-
-      if (size && (size.width <= 0 || size.height <= 0)) {
-        errors.push('Size dimensions must be positive');
-      }
-
-      if (density !== undefined && (density < 0 || density > 100)) {
-        errors.push('Density must be between 0 and 100');
-      }
-
-      if (friction !== undefined && (friction < 0 || friction > 1)) {
-        errors.push('Friction must be between 0 and 1');
-      }
-
-      if (restitution !== undefined && (restitution < 0 || restitution > 1)) {
-        errors.push('Restitution must be between 0 and 1');
-      }
-    }
-
-    if (errors.length > 0) {
+    if (!validationResult.isValid) {
+      const errorMessages = validationResult.errors.map(
+        (error) => error.message
+      );
       return {
         success: false,
         error: this.createError(
-          `Validation failed: ${errors.join(', ')}`,
+          `Validation failed: ${errorMessages.join(', ')}`,
           'VALIDATION_FAILED'
         ),
       };
