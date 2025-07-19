@@ -1,0 +1,619 @@
+/**
+ * Physics Engine Service - Core service for managing Matter.js physics simulation
+ * Handles engine lifecycle, object creation/removal, and simulation controls
+ */
+
+import {
+  Engine,
+  World,
+  Bodies,
+  Body,
+  Runner,
+  type IEngineDefinition,
+} from 'matter-js';
+
+import type {
+  PhysicsObject,
+  ObjectConfig,
+  ObjectProperties,
+  ObjectType,
+  PhysicsEngineConfig,
+  SimulationState,
+  Position,
+} from '@/lib/types/physics';
+
+import type { Result, AppError, ErrorType } from '@/lib/types/common';
+
+/**
+ * Material properties for different material types
+ */
+const MATERIAL_PROPERTIES = {
+  wood: { density: 0.6, friction: 0.4, restitution: 0.3 },
+  metal: { density: 7.8, friction: 0.1, restitution: 0.05 },
+  rubber: { density: 0.9, friction: 0.8, restitution: 0.9 },
+  plastic: { density: 0.9, friction: 0.3, restitution: 0.5 },
+  stone: { density: 2.5, friction: 0.6, restitution: 0.1 },
+} as const;
+
+/**
+ * Default physics engine configuration
+ */
+const DEFAULT_ENGINE_CONFIG: PhysicsEngineConfig = {
+  gravity: { x: 0, y: 1 },
+  enableSleeping: true,
+  constraintIterations: 2,
+  positionIterations: 6,
+  velocityIterations: 4,
+};
+
+/**
+ * Default object properties
+ */
+const DEFAULT_OBJECT_PROPERTIES: ObjectProperties = {
+  position: { x: 400, y: 200 },
+  size: { width: 50, height: 50 },
+  rotation: 0,
+  density: 1,
+  friction: 0.3,
+  restitution: 0.3,
+  isStatic: false,
+};
+
+/**
+ * Physics Engine Service Class
+ * Manages Matter.js engine lifecycle and physics simulation
+ */
+export class PhysicsEngineService {
+  private engine: Engine | null = null;
+  private runner: Runner | null = null;
+  private objects: Map<string, PhysicsObject> = new Map();
+  private eventListeners: Array<() => void> = [];
+  private isInitialized = false;
+  private simulationState: SimulationState = {
+    isRunning: false,
+    isPaused: false,
+    timeScale: 1,
+    frameRate: 60,
+  };
+
+  /**
+   * Initialize the physics engine with configuration
+   */
+  public initialize(config: Partial<PhysicsEngineConfig> = {}): Result<void> {
+    try {
+      if (this.isInitialized) {
+        return {
+          success: false,
+          error: this.createError(
+            'Engine already initialized',
+            'ALREADY_INITIALIZED'
+          ),
+        };
+      }
+
+      const engineConfig = { ...DEFAULT_ENGINE_CONFIG, ...config };
+
+      // Create Matter.js engine
+      this.engine = Engine.create({
+        gravity: engineConfig.gravity,
+        enableSleeping: engineConfig.enableSleeping,
+        constraintIterations: engineConfig.constraintIterations,
+        positionIterations: engineConfig.positionIterations,
+        velocityIterations: engineConfig.velocityIterations,
+      } as IEngineDefinition);
+
+      // Create runner for animation loop
+      this.runner = Runner.create();
+
+      this.isInitialized = true;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to initialize engine: ${error}`,
+          'INITIALIZATION_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Create a physics object with validation
+   */
+  public createObject(config: ObjectConfig): Result<PhysicsObject> {
+    try {
+      if (!this.engine) {
+        return {
+          success: false,
+          error: this.createError(
+            'Engine not initialized',
+            'ENGINE_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      // Validate configuration
+      const validationResult = this.validateObjectConfig(config);
+      if (!validationResult.success) {
+        return validationResult;
+      }
+
+      // Merge with defaults and material properties
+      const materialProps = MATERIAL_PROPERTIES[config.material];
+      const properties: ObjectProperties = {
+        ...DEFAULT_OBJECT_PROPERTIES,
+        ...materialProps,
+        ...config.properties,
+      };
+
+      // Create Matter.js body based on type
+      const body = this.createBody(config.type, properties);
+      if (!body) {
+        return {
+          success: false,
+          error: this.createError(
+            `Failed to create body for type: ${config.type}`,
+            'BODY_CREATION_FAILED'
+          ),
+        };
+      }
+
+      // Create physics object
+      const physicsObject: PhysicsObject = {
+        id: this.generateId(),
+        type: config.type,
+        body,
+        properties,
+        material: config.material,
+        ...(config.label && { label: config.label }),
+        createdAt: Date.now(),
+      };
+
+      // Add to world and track
+      World.add(this.engine.world, body);
+      this.objects.set(physicsObject.id, physicsObject);
+
+      return { success: true, data: physicsObject };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to create object: ${error}`,
+          'OBJECT_CREATION_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Remove a physics object by ID
+   */
+  public removeObject(id: string): Result<void> {
+    try {
+      if (!this.engine) {
+        return {
+          success: false,
+          error: this.createError(
+            'Engine not initialized',
+            'ENGINE_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      const physicsObject = this.objects.get(id);
+      if (!physicsObject) {
+        return {
+          success: false,
+          error: this.createError(
+            `Object not found: ${id}`,
+            'OBJECT_NOT_FOUND'
+          ),
+        };
+      }
+
+      // Remove from world and tracking
+      World.remove(this.engine.world, physicsObject.body);
+      this.objects.delete(id);
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to remove object: ${error}`,
+          'OBJECT_REMOVAL_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Start the physics simulation
+   */
+  public start(): Result<void> {
+    try {
+      if (!this.engine || !this.runner) {
+        return {
+          success: false,
+          error: this.createError(
+            'Engine not initialized',
+            'ENGINE_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      if (this.simulationState.isRunning) {
+        return {
+          success: false,
+          error: this.createError(
+            'Simulation already running',
+            'ALREADY_RUNNING'
+          ),
+        };
+      }
+
+      Runner.run(this.runner, this.engine);
+      this.simulationState.isRunning = true;
+      this.simulationState.isPaused = false;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to start simulation: ${error}`,
+          'START_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Stop the physics simulation
+   */
+  public stop(): Result<void> {
+    try {
+      if (!this.runner) {
+        return {
+          success: false,
+          error: this.createError(
+            'Runner not initialized',
+            'RUNNER_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      Runner.stop(this.runner);
+      this.simulationState.isRunning = false;
+      this.simulationState.isPaused = false;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to stop simulation: ${error}`,
+          'STOP_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Reset the physics simulation (remove all objects and reset state)
+   */
+  public reset(): Result<void> {
+    try {
+      if (!this.engine) {
+        return {
+          success: false,
+          error: this.createError(
+            'Engine not initialized',
+            'ENGINE_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      // Stop simulation if running
+      if (this.simulationState.isRunning) {
+        this.stop();
+      }
+
+      // Remove all objects
+      const objectIds = Array.from(this.objects.keys());
+      for (const id of objectIds) {
+        this.removeObject(id);
+      }
+
+      // Reset engine timing
+      this.engine.timing.timeScale = 1;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to reset simulation: ${error}`,
+          'RESET_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Update gravity settings
+   */
+  public setGravity(gravity: Position): Result<void> {
+    try {
+      if (!this.engine) {
+        return {
+          success: false,
+          error: this.createError(
+            'Engine not initialized',
+            'ENGINE_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      this.engine.gravity.x = gravity.x;
+      this.engine.gravity.y = gravity.y;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to set gravity: ${error}`,
+          'GRAVITY_UPDATE_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Get all physics objects
+   */
+  public getObjects(): PhysicsObject[] {
+    return Array.from(this.objects.values());
+  }
+
+  /**
+   * Get physics object by ID
+   */
+  public getObject(id: string): PhysicsObject | undefined {
+    return this.objects.get(id);
+  }
+
+  /**
+   * Get current simulation state
+   */
+  public getSimulationState(): SimulationState {
+    return { ...this.simulationState };
+  }
+
+  /**
+   * Get engine instance (for advanced usage)
+   */
+  public getEngine(): Engine | null {
+    return this.engine;
+  }
+
+  /**
+   * Cleanup resources and dispose of the engine
+   */
+  public dispose(): void {
+    try {
+      // Stop simulation
+      if (this.simulationState.isRunning) {
+        this.stop();
+      }
+
+      // Remove all event listeners
+      this.eventListeners.forEach((removeListener) => removeListener());
+      this.eventListeners = [];
+
+      // Clear objects
+      this.objects.clear();
+
+      // Clear engine and runner
+      if (this.engine) {
+        World.clear(this.engine.world, false);
+        Engine.clear(this.engine);
+        this.engine = null;
+      }
+
+      if (this.runner) {
+        Runner.stop(this.runner);
+        this.runner = null;
+      }
+
+      this.isInitialized = false;
+      this.simulationState = {
+        isRunning: false,
+        isPaused: false,
+        timeScale: 1,
+        frameRate: 60,
+      };
+    } catch (error) {
+      console.error('Error during physics engine disposal:', error);
+    }
+  }
+
+  /**
+   * Validate object configuration
+   */
+  private validateObjectConfig(config: ObjectConfig): Result<void> {
+    const errors: string[] = [];
+
+    // Validate object type
+    const validTypes: ObjectType[] = [
+      'rectangle',
+      'circle',
+      'polygon',
+      'triangle',
+      'pentagon',
+      'star',
+      'rope',
+    ];
+    if (!validTypes.includes(config.type)) {
+      errors.push(`Invalid object type: ${config.type}`);
+    }
+
+    // Validate material
+    if (!Object.keys(MATERIAL_PROPERTIES).includes(config.material)) {
+      errors.push(`Invalid material type: ${config.material}`);
+    }
+
+    // Validate properties if provided
+    if (config.properties) {
+      const { size, density, friction, restitution } = config.properties;
+
+      if (size && (size.width <= 0 || size.height <= 0)) {
+        errors.push('Size dimensions must be positive');
+      }
+
+      if (density !== undefined && (density < 0 || density > 100)) {
+        errors.push('Density must be between 0 and 100');
+      }
+
+      if (friction !== undefined && (friction < 0 || friction > 1)) {
+        errors.push('Friction must be between 0 and 1');
+      }
+
+      if (restitution !== undefined && (restitution < 0 || restitution > 1)) {
+        errors.push('Restitution must be between 0 and 1');
+      }
+    }
+
+    if (errors.length > 0) {
+      return {
+        success: false,
+        error: this.createError(
+          `Validation failed: ${errors.join(', ')}`,
+          'VALIDATION_FAILED'
+        ),
+      };
+    }
+
+    return { success: true, data: undefined };
+  }
+
+  /**
+   * Create Matter.js body based on object type and properties
+   */
+  private createBody(
+    type: ObjectType,
+    properties: ObjectProperties
+  ): Body | null {
+    const {
+      position,
+      size,
+      rotation,
+      density,
+      friction,
+      restitution,
+      isStatic,
+    } = properties;
+
+    const options = {
+      density,
+      friction,
+      restitution,
+      isStatic,
+      angle: rotation,
+    };
+
+    switch (type) {
+      case 'rectangle':
+        return Bodies.rectangle(
+          position.x,
+          position.y,
+          size.width,
+          size.height,
+          options
+        );
+
+      case 'circle':
+        return Bodies.circle(
+          position.x,
+          position.y,
+          Math.min(size.width, size.height) / 2,
+          options
+        );
+
+      case 'triangle':
+        return Bodies.polygon(
+          position.x,
+          position.y,
+          3,
+          Math.min(size.width, size.height) / 2,
+          options
+        );
+
+      case 'pentagon':
+        return Bodies.polygon(
+          position.x,
+          position.y,
+          5,
+          Math.min(size.width, size.height) / 2,
+          options
+        );
+
+      case 'polygon':
+        return Bodies.polygon(
+          position.x,
+          position.y,
+          6,
+          Math.min(size.width, size.height) / 2,
+          options
+        );
+
+      case 'star':
+        // Create a star shape using vertices (simplified implementation)
+        return Bodies.polygon(
+          position.x,
+          position.y,
+          5,
+          Math.min(size.width, size.height) / 2,
+          options
+        );
+
+      case 'rope':
+        // Create a simple rope as a thin rectangle
+        return Bodies.rectangle(position.x, position.y, size.width, 10, {
+          ...options,
+          density: 0.1,
+        });
+
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Generate unique ID for physics objects
+   */
+  private generateId(): string {
+    return `physics_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
+   * Create standardized error object
+   */
+  private createError(message: string, code: string): AppError {
+    return {
+      name: 'PhysicsEngineError',
+      message,
+      type: 'physics_engine' as ErrorType,
+      code,
+      timestamp: Date.now(),
+    };
+  }
+}
+
+/**
+ * Singleton instance for global access
+ */
+export const physicsEngineService = new PhysicsEngineService();
