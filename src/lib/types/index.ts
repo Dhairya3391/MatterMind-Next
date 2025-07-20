@@ -23,7 +23,7 @@ export type { UIState, ViewportState, Notification, GestureData } from './ui';
 
 export type { ObjectType, MaterialType } from './physics';
 
-export { ErrorType } from './common';
+export type { ErrorType } from './common';
 
 export {
   ToolType,

@@ -21,7 +21,7 @@ import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { ToolType } from '@/lib/types';
+import { ToolType } from '@/lib/types/ui';
 
 /**
  * ToolBar - Floating tool selection (desktop) / bottom sheet (mobile)

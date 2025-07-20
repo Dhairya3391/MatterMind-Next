@@ -1,7 +1,21 @@
 // Library exports will be added here as modules are created
 export * from './physics';
 // export * from './stores';
-export * from './services';
+// Export services
+export {
+  MaterialService,
+  ValidationService,
+  CanvasRenderingService,
+  canvasRenderingService,
+} from './services';
+export type {
+  ViewportConfig,
+  RenderingOptions,
+  PerformanceMetrics,
+} from './services';
+
 export * from './utils';
+
+// Export types
 export * from './types';
 export * from './constants';
