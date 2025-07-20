@@ -29,6 +29,22 @@ export interface RenderingOptions {
   showSleeping: boolean;
   wireframe: boolean;
   showDebugInfo: boolean;
+  showSelectionIndicators: boolean;
+  showHoverStates: boolean;
+}
+
+/**
+ * Visual feedback state for objects
+ */
+export interface VisualFeedbackState {
+  selectedObjectIds: string[];
+  hoveredObjectId: string | null;
+  creationPreview?: {
+    isActive: boolean;
+    type: string;
+    startPosition: Position;
+    currentPosition: Position;
+  };
 }
 
 /**
@@ -65,6 +81,12 @@ export class CanvasRenderingService {
     showSleeping: true,
     wireframe: false,
     showDebugInfo: false,
+    showSelectionIndicators: true,
+    showHoverStates: true,
+  };
+  private visualFeedbackState: VisualFeedbackState = {
+    selectedObjectIds: [],
+    hoveredObjectId: null,
   };
   private performanceMetrics: PerformanceMetrics = {
     fps: 0,
@@ -115,6 +137,20 @@ export class CanvasRenderingService {
   }
 
   /**
+   * Update visual feedback state
+   */
+  public setVisualFeedbackState(state: Partial<VisualFeedbackState>): void {
+    this.visualFeedbackState = { ...this.visualFeedbackState, ...state };
+  }
+
+  /**
+   * Get current visual feedback state
+   */
+  public getVisualFeedbackState(): VisualFeedbackState {
+    return { ...this.visualFeedbackState };
+  }
+
+  /**
    * Start the rendering loop
    */
   public startRendering(
@@ -148,6 +184,9 @@ export class CanvasRenderingService {
           // Get objects and render
           const objects = getObjects();
           this.renderObjects(objects);
+
+          // Render visual feedback overlays
+          this.renderVisualFeedback(objects);
 
           // Update performance metrics
           const frameEnd = performance.now();
@@ -219,6 +258,7 @@ export class CanvasRenderingService {
 
       this.clear();
       this.renderObjects(objects);
+      this.renderVisualFeedback(objects);
 
       return { success: true, data: undefined };
     } catch (error) {
@@ -502,8 +542,10 @@ export class CanvasRenderingService {
   private setObjectStyle(obj: PhysicsObject): void {
     if (!this.context) return;
 
-    const { body, material } = obj;
+    const { body, material, id } = obj;
     const isSleeping = body.isSleeping;
+    const isSelected = this.visualFeedbackState.selectedObjectIds.includes(id);
+    const isHovered = this.visualFeedbackState.hoveredObjectId === id;
 
     // Material colors
     const materialColors = {
@@ -517,21 +559,34 @@ export class CanvasRenderingService {
     let fillColor = materialColors[material] || '#FFFFFF';
     let strokeColor = '#FFFFFF';
 
+    // Adjust for hover state
+    if (isHovered && this.renderingOptions.showHoverStates) {
+      fillColor = this.adjustColorBrightness(fillColor, 1.2);
+      strokeColor = '#FFD700'; // Gold color for hover
+    }
+
+    // Adjust for selection state
+    if (isSelected && this.renderingOptions.showSelectionIndicators) {
+      strokeColor = '#00BFFF'; // Deep sky blue for selection
+    }
+
     // Adjust for sleeping objects
     if (isSleeping && this.renderingOptions.showSleeping) {
       fillColor = this.adjustColorOpacity(fillColor, 0.5);
-      strokeColor = this.adjustColorOpacity(strokeColor, 0.5);
+      if (!isSelected && !isHovered) {
+        strokeColor = this.adjustColorOpacity(strokeColor, 0.5);
+      }
     }
 
     // Wireframe mode
     if (this.renderingOptions.wireframe) {
       this.context.fillStyle = 'transparent';
       this.context.strokeStyle = strokeColor;
-      this.context.lineWidth = 2;
+      this.context.lineWidth = isSelected ? 3 : isHovered ? 2 : 1;
     } else {
       this.context.fillStyle = fillColor;
       this.context.strokeStyle = strokeColor;
-      this.context.lineWidth = 1;
+      this.context.lineWidth = isSelected ? 3 : isHovered ? 2 : 1;
     }
   }
 
@@ -805,6 +860,188 @@ export class CanvasRenderingService {
       return `rgba(${r}, ${g}, ${b}, ${opacity})`;
     }
     return color;
+  }
+
+  /**
+   * Adjust color brightness
+   */
+  private adjustColorBrightness(color: string, factor: number): string {
+    if (color.startsWith('#')) {
+      const hex = color.slice(1);
+      const r = Math.min(
+        255,
+        Math.floor(parseInt(hex.slice(0, 2), 16) * factor)
+      );
+      const g = Math.min(
+        255,
+        Math.floor(parseInt(hex.slice(2, 4), 16) * factor)
+      );
+      const b = Math.min(
+        255,
+        Math.floor(parseInt(hex.slice(4, 6), 16) * factor)
+      );
+      return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+    }
+    return color;
+  }
+
+  /**
+   * Render visual feedback overlays (selection indicators, creation preview, etc.)
+   */
+  private renderVisualFeedback(objects: PhysicsObject[]): void {
+    if (!this.context) return;
+
+    this.context.save();
+
+    // Apply viewport transformation
+    this.context.translate(
+      -this.viewport.x * this.viewport.scale + this.viewport.width / 2,
+      -this.viewport.y * this.viewport.scale + this.viewport.height / 2
+    );
+    this.context.scale(this.viewport.scale, this.viewport.scale);
+
+    // Render selection indicators
+    if (this.renderingOptions.showSelectionIndicators) {
+      this.renderSelectionIndicators(objects);
+    }
+
+    // Render creation preview
+    if (this.visualFeedbackState.creationPreview?.isActive) {
+      this.renderCreationPreview();
+    }
+
+    this.context.restore();
+  }
+
+  /**
+   * Render selection indicators around selected objects
+   */
+  private renderSelectionIndicators(objects: PhysicsObject[]): void {
+    if (!this.context) return;
+
+    const selectedObjects = objects.filter((obj) =>
+      this.visualFeedbackState.selectedObjectIds.includes(obj.id)
+    );
+
+    for (const obj of selectedObjects) {
+      this.renderSelectionIndicator(obj);
+    }
+  }
+
+  /**
+   * Render selection indicator for a single object
+   */
+  private renderSelectionIndicator(obj: PhysicsObject): void {
+    if (!this.context) return;
+
+    const { body } = obj;
+    const bounds = body.bounds;
+    const padding = 8; // Padding around the object
+
+    this.context.save();
+
+    // Selection indicator style
+    this.context.strokeStyle = '#00BFFF';
+    this.context.lineWidth = 2;
+    this.context.setLineDash([8, 4]);
+
+    // Draw selection rectangle
+    this.context.strokeRect(
+      bounds.min.x - padding,
+      bounds.min.y - padding,
+      bounds.max.x - bounds.min.x + padding * 2,
+      bounds.max.y - bounds.min.y + padding * 2
+    );
+
+    // Draw corner handles
+    this.context.setLineDash([]);
+    this.context.fillStyle = '#00BFFF';
+    const handleSize = 6;
+    const corners = [
+      { x: bounds.min.x - padding, y: bounds.min.y - padding },
+      { x: bounds.max.x + padding, y: bounds.min.y - padding },
+      { x: bounds.max.x + padding, y: bounds.max.y + padding },
+      { x: bounds.min.x - padding, y: bounds.max.y + padding },
+    ];
+
+    for (const corner of corners) {
+      this.context.fillRect(
+        corner.x - handleSize / 2,
+        corner.y - handleSize / 2,
+        handleSize,
+        handleSize
+      );
+    }
+
+    this.context.restore();
+  }
+
+  /**
+   * Render creation preview
+   */
+  private renderCreationPreview(): void {
+    if (!this.context || !this.visualFeedbackState.creationPreview) return;
+
+    const { startPosition, currentPosition, type } =
+      this.visualFeedbackState.creationPreview;
+
+    this.context.save();
+
+    // Preview style
+    this.context.strokeStyle = '#FFD700';
+    this.context.fillStyle = 'rgba(255, 215, 0, 0.2)';
+    this.context.lineWidth = 2;
+    this.context.setLineDash([4, 4]);
+
+    // Calculate preview dimensions
+    const centerX = (startPosition.x + currentPosition.x) / 2;
+    const centerY = (startPosition.y + currentPosition.y) / 2;
+    const width = Math.abs(currentPosition.x - startPosition.x);
+    const height = Math.abs(currentPosition.y - startPosition.y);
+
+    // Render preview based on type
+    switch (type) {
+      case 'rectangle':
+        this.context.fillRect(
+          centerX - width / 2,
+          centerY - height / 2,
+          width,
+          height
+        );
+        this.context.strokeRect(
+          centerX - width / 2,
+          centerY - height / 2,
+          width,
+          height
+        );
+        break;
+
+      case 'circle':
+        const radius = Math.min(width, height) / 2;
+        this.context.beginPath();
+        this.context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+        this.context.fill();
+        this.context.stroke();
+        break;
+
+      default:
+        // Default to rectangle for other shapes
+        this.context.fillRect(
+          centerX - width / 2,
+          centerY - height / 2,
+          width,
+          height
+        );
+        this.context.strokeRect(
+          centerX - width / 2,
+          centerY - height / 2,
+          width,
+          height
+        );
+        break;
+    }
+
+    this.context.restore();
   }
 
   /**

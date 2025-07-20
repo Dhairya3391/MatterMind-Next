@@ -62,6 +62,9 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     currentPosition: { x: 0, y: 0 },
   });
 
+  // Hover state tracking
+  const [hoveredObjectId, setHoveredObjectId] = useState<string | null>(null);
+
   // Store hooks
   const {
     objects,
@@ -71,7 +74,8 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     toggleObjectSelection,
     createObject,
   } = usePhysicsStore();
-  const { activeTool, setLoadingState, addNotification } = useUIStore();
+  const { activeTool, setLoadingState, addNotification, isLoading } =
+    useUIStore();
 
   // Get mouse position relative to canvas
   const getMousePosition = useCallback(
@@ -279,12 +283,19 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       const mousePos = getMousePosition(event);
       const worldPos = screenToWorld(mousePos);
 
-      // Update cursor based on hover state and active tool
+      // Update hover state and cursor based on active tool
       if (!mouseState.isDown) {
+        const objectId = findObjectAtPosition(worldPos);
+
+        // Update hover state
+        if (objectId !== hoveredObjectId) {
+          setHoveredObjectId(objectId);
+        }
+
+        // Update cursor
         if (isCreationTool(activeTool)) {
           canvas.style.cursor = 'crosshair';
         } else {
-          const objectId = findObjectAtPosition(worldPos);
           canvas.style.cursor = objectId ? 'pointer' : 'default';
         }
       }
@@ -332,6 +343,7 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       findObjectAtPosition,
       creationPreview.isActive,
       isCreationTool,
+      hoveredObjectId,
     ]
   );
 
@@ -539,6 +551,27 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     };
   }, [objects, setLoadingState, handleResize]);
 
+  // Update visual feedback state when selection or hover changes
+  useEffect(() => {
+    const feedbackState: Parameters<
+      typeof canvasRenderingService.setVisualFeedbackState
+    >[0] = {
+      selectedObjectIds: selectedObjects,
+      hoveredObjectId,
+    };
+
+    if (creationPreview.isActive && creationPreview.type) {
+      feedbackState.creationPreview = {
+        isActive: true,
+        type: creationPreview.type,
+        startPosition: creationPreview.startPosition,
+        currentPosition: creationPreview.currentPosition,
+      };
+    }
+
+    canvasRenderingService.setVisualFeedbackState(feedbackState);
+  }, [selectedObjects, hoveredObjectId, creationPreview]);
+
   // Loading state
   if (!isInitialized && !error) {
     return (
@@ -629,21 +662,141 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         role="application"
       />
 
-      {/* Canvas overlay for selection indicators and UI elements */}
+      {/* Canvas overlay for visual feedback and UI elements */}
       <div className="absolute inset-0 pointer-events-none">
         {/* Selection indicators */}
         {selectedObjects.length > 0 && (
-          <div className="absolute top-2 left-2 bg-primary/10 backdrop-blur-sm rounded-md px-2 py-1 text-xs text-primary border border-primary/20">
-            {selectedObjects.length} object
-            {selectedObjects.length !== 1 ? 's' : ''} selected
+          <div className="absolute top-2 left-2 bg-primary/10 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-primary border border-primary/20 shadow-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
+              <span>
+                {selectedObjects.length} object
+                {selectedObjects.length !== 1 ? 's' : ''} selected
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Hover state indicator */}
+        {hoveredObjectId && !mouseState.isDown && (
+          <div className="absolute top-2 left-2 mt-12 bg-accent/10 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-accent-foreground border border-accent/20 shadow-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-accent rounded-full" />
+              <span>Hovering object</span>
+            </div>
+          </div>
+        )}
+
+        {/* Creation preview indicator */}
+        {creationPreview.isActive && creationPreview.type && (
+          <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-accent/10 backdrop-blur-sm rounded-md px-4 py-2 text-sm text-accent-foreground border border-accent/20 shadow-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+              <span>Creating {creationPreview.type}...</span>
+            </div>
+          </div>
+        )}
+
+        {/* Active tool indicator */}
+        {isCreationTool(activeTool) && !creationPreview.isActive && (
+          <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-muted/90 backdrop-blur-sm rounded-md px-4 py-2 text-sm text-muted-foreground border border-border shadow-sm">
+            <div className="flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-4 h-4"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 4.5v15m7.5-7.5h-15"
+                />
+              </svg>
+              <span>Click to create {toolToObjectType(activeTool)}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Loading state indicator */}
+        {(isLoading('object-creation') || isLoading('canvas-init')) && (
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-background/90 backdrop-blur-sm rounded-lg px-6 py-4 border border-border shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              <span className="text-sm text-foreground">
+                {isLoading('object-creation')
+                  ? 'Creating object...'
+                  : 'Initializing canvas...'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Error state indicator */}
+        {error && (
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-destructive/10 backdrop-blur-sm rounded-lg px-6 py-4 border border-destructive/20 shadow-lg max-w-md">
+            <div className="flex items-start gap-3">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                />
+              </svg>
+              <div>
+                <p className="text-sm font-medium text-destructive">
+                  Canvas Error
+                </p>
+                <p className="text-xs text-destructive/80 mt-1">{error}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Performance warning */}
+        {objects.length > 50 && (
+          <div className="absolute bottom-2 right-2 bg-yellow-500/10 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-yellow-600 border border-yellow-500/20 shadow-sm">
+            <div className="flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-3 h-3"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                />
+              </svg>
+              <span>High object count ({objects.length})</span>
+            </div>
           </div>
         )}
 
         {/* Viewport info (for debugging - can be removed in production) */}
         {process.env.NODE_ENV === 'development' && (
-          <div className="absolute top-2 right-2 bg-muted/80 backdrop-blur-sm rounded-md px-2 py-1 text-xs text-muted-foreground">
+          <div className="absolute top-2 right-2 bg-muted/80 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-muted-foreground border border-border">
             <div>Objects: {objects.length}</div>
             <div>Tool: {activeTool}</div>
+            <div>Selected: {selectedObjects.length}</div>
+            {hoveredObjectId && (
+              <div>Hovered: {hoveredObjectId.slice(0, 8)}...</div>
+            )}
+            {creationPreview.isActive && (
+              <div>Preview: {creationPreview.type}</div>
+            )}
           </div>
         )}
       </div>
