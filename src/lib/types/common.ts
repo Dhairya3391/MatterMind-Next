@@ -41,14 +41,13 @@ export interface ValidationWarning {
 /**
  * Application error types
  */
-export enum ErrorType {
-  VALIDATION = 'validation',
-  PHYSICS_ENGINE = 'physics_engine',
-  CANVAS_RENDERING = 'canvas_rendering',
-  NETWORK = 'network',
-  STORAGE = 'storage',
-  UNKNOWN = 'unknown',
-}
+export type ErrorType =
+  | 'validation'
+  | 'physics_engine'
+  | 'canvas_rendering'
+  | 'network'
+  | 'storage'
+  | 'unknown';
 
 /**
  * Application error interface
@@ -63,8 +62,4 @@ export interface AppError extends Error {
 /**
  * Loading state
  */
-export interface LoadingState {
-  isLoading: boolean;
-  message?: string;
-  progress?: number;
-}
+export type LoadingState = 'idle' | 'loading' | 'success' | 'error';

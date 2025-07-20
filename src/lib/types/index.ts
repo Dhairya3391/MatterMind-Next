@@ -21,8 +21,7 @@ export type {
 
 export type { UIState, ViewportState, Notification, GestureData } from './ui';
 
-export type { ObjectType } from './physics';
-export { MaterialType } from './physics';
+export type { ObjectType, MaterialType } from './physics';
 
 export { ErrorType } from './common';
 

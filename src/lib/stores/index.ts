@@ -1,3 +1,7 @@
-// Zustand stores will be exported here
-// Placeholder export to avoid TypeScript errors
-export {};
+/**
+ * Zustand stores for MatterMind application
+ */
+
+export { usePhysicsStore } from './physics-store';
+export { useUIStore } from './ui-store';
+export { useSettingsStore } from './settings-store';
