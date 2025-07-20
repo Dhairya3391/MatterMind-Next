@@ -4,7 +4,8 @@ import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { canvasRenderingService } from '@/lib/services/canvas-rendering-service';
-import type { Position } from '@/lib/types/physics';
+import type { Position, ObjectType, ObjectConfig } from '@/lib/types/physics';
+import { ToolType, NotificationType } from '@/lib/types/ui';
 import { cn } from '@/lib/utils';
 
 interface PhysicsCanvasProps {
@@ -20,6 +21,16 @@ interface MouseState {
   startPosition: Position;
   lastPosition: Position;
   button: number;
+}
+
+/**
+ * Object creation preview state
+ */
+interface CreationPreview {
+  isActive: boolean;
+  type: ObjectType | null;
+  startPosition: Position;
+  currentPosition: Position;
 }
 
 /**
@@ -43,6 +54,14 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     button: 0,
   });
 
+  // Object creation preview state
+  const [creationPreview, setCreationPreview] = useState<CreationPreview>({
+    isActive: false,
+    type: null,
+    startPosition: { x: 0, y: 0 },
+    currentPosition: { x: 0, y: 0 },
+  });
+
   // Store hooks
   const {
     objects,
@@ -50,8 +69,9 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     selectObject,
     clearSelection,
     toggleObjectSelection,
+    createObject,
   } = usePhysicsStore();
-  const { activeTool, setLoadingState } = useUIStore();
+  const { activeTool, setLoadingState, addNotification } = useUIStore();
 
   // Get mouse position relative to canvas
   const getMousePosition = useCallback(
@@ -72,6 +92,90 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
   const screenToWorld = useCallback((screenPos: Position): Position => {
     return canvasRenderingService.screenToWorld(screenPos.x, screenPos.y);
   }, []);
+
+  // Check if active tool is an object creation tool
+  const isCreationTool = useCallback((tool: ToolType): boolean => {
+    return [
+      ToolType.RECTANGLE,
+      ToolType.CIRCLE,
+      ToolType.POLYGON,
+      ToolType.TRIANGLE,
+      ToolType.PENTAGON,
+      ToolType.STAR,
+      ToolType.ROPE,
+    ].includes(tool);
+  }, []);
+
+  // Convert ToolType to ObjectType
+  const toolToObjectType = useCallback((tool: ToolType): ObjectType | null => {
+    switch (tool) {
+      case ToolType.RECTANGLE:
+        return 'rectangle';
+      case ToolType.CIRCLE:
+        return 'circle';
+      case ToolType.POLYGON:
+        return 'polygon';
+      case ToolType.TRIANGLE:
+        return 'triangle';
+      case ToolType.PENTAGON:
+        return 'pentagon';
+      case ToolType.STAR:
+        return 'star';
+      case ToolType.ROPE:
+        return 'rope';
+      default:
+        return null;
+    }
+  }, []);
+
+  // Create object at position
+  const createObjectAtPosition = useCallback(
+    async (worldPos: Position, objectType: ObjectType) => {
+      try {
+        setLoadingState('object-creation', 'loading');
+
+        const config: ObjectConfig = {
+          type: objectType,
+          material: 'wood', // Default material - can be made configurable later
+          properties: {
+            position: worldPos,
+            size: { width: 50, height: 50 }, // Default size - can be made configurable later
+          },
+        };
+
+        const result = await createObject(config);
+
+        if (result.success) {
+          addNotification({
+            type: NotificationType.SUCCESS,
+            title: 'Object Created',
+            message: `${objectType} created successfully`,
+            duration: 2000,
+          });
+          setLoadingState('object-creation', 'success');
+        } else {
+          addNotification({
+            type: NotificationType.ERROR,
+            title: 'Creation Failed',
+            message: result.error?.message || 'Failed to create object',
+            duration: 4000,
+          });
+          setLoadingState('object-creation', 'error');
+        }
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : 'Unknown error';
+        addNotification({
+          type: NotificationType.ERROR,
+          title: 'Creation Error',
+          message: errorMessage,
+          duration: 4000,
+        });
+        setLoadingState('object-creation', 'error');
+      }
+    },
+    [createObject, setLoadingState, addNotification]
+  );
 
   // Find object at world position
   const findObjectAtPosition = useCallback(
@@ -118,30 +222,38 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       });
 
       // Handle different tools and interactions
-      if (activeTool === 'select' || event.button === 1) {
-        // Left click or middle mouse
-        if (event.button === 1) {
-          // Middle mouse button - start panning
-          setMouseState((prev) => ({ ...prev, isPanning: true }));
-          canvas.style.cursor = 'grabbing';
-        } else {
-          // Left click with select tool - handle object selection
-          const objectId = findObjectAtPosition(worldPos);
+      if (event.button === 1) {
+        // Middle mouse button - start panning
+        setMouseState((prev) => ({ ...prev, isPanning: true }));
+        canvas.style.cursor = 'grabbing';
+      } else if (activeTool === ToolType.SELECT) {
+        // Left click with select tool - handle object selection
+        const objectId = findObjectAtPosition(worldPos);
 
-          if (objectId) {
-            if (event.ctrlKey || event.metaKey) {
-              // Multi-select with Ctrl/Cmd
-              toggleObjectSelection(objectId);
-            } else {
-              // Single select
-              selectObject(objectId);
-            }
+        if (objectId) {
+          if (event.ctrlKey || event.metaKey) {
+            // Multi-select with Ctrl/Cmd
+            toggleObjectSelection(objectId);
           } else {
-            // Click on empty space - clear selection unless multi-selecting
-            if (!event.ctrlKey && !event.metaKey) {
-              clearSelection();
-            }
+            // Single select
+            selectObject(objectId);
           }
+        } else {
+          // Click on empty space - clear selection unless multi-selecting
+          if (!event.ctrlKey && !event.metaKey) {
+            clearSelection();
+          }
+        }
+      } else if (isCreationTool(activeTool)) {
+        // Object creation tool - start creation preview
+        const objectType = toolToObjectType(activeTool);
+        if (objectType) {
+          setCreationPreview({
+            isActive: true,
+            type: objectType,
+            startPosition: worldPos,
+            currentPosition: worldPos,
+          });
         }
       }
     },
@@ -153,6 +265,8 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       selectObject,
       clearSelection,
       toggleObjectSelection,
+      isCreationTool,
+      toolToObjectType,
     ]
   );
 
@@ -165,10 +279,14 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       const mousePos = getMousePosition(event);
       const worldPos = screenToWorld(mousePos);
 
-      // Update cursor based on hover state
+      // Update cursor based on hover state and active tool
       if (!mouseState.isDown) {
-        const objectId = findObjectAtPosition(worldPos);
-        canvas.style.cursor = objectId ? 'pointer' : 'default';
+        if (isCreationTool(activeTool)) {
+          canvas.style.cursor = 'crosshair';
+        } else {
+          const objectId = findObjectAtPosition(worldPos);
+          canvas.style.cursor = objectId ? 'pointer' : 'default';
+        }
       }
 
       // Handle dragging interactions
@@ -185,7 +303,16 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
           if (!panResult.success) {
             console.warn('Failed to pan viewport:', panResult.error);
           }
-        } else if (activeTool === 'select' && selectedObjects.length > 0) {
+        } else if (creationPreview.isActive) {
+          // Update creation preview
+          setCreationPreview((prev) => ({
+            ...prev,
+            currentPosition: worldPos,
+          }));
+        } else if (
+          activeTool === ToolType.SELECT &&
+          selectedObjects.length > 0
+        ) {
           // TODO: Object dragging will be implemented in a future task
           // For now, we just track the movement
         }
@@ -203,13 +330,37 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       getMousePosition,
       screenToWorld,
       findObjectAtPosition,
+      creationPreview.isActive,
+      isCreationTool,
     ]
   );
 
   // Handle mouse up events
-  const handleMouseUp = useCallback(() => {
+  const handleMouseUp = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    // Handle object creation completion
+    if (creationPreview.isActive && creationPreview.type) {
+      const { startPosition, currentPosition } = creationPreview;
+
+      // Calculate final position (center between start and current)
+      const finalPosition: Position = {
+        x: (startPosition.x + currentPosition.x) / 2,
+        y: (startPosition.y + currentPosition.y) / 2,
+      };
+
+      // Create the object
+      await createObjectAtPosition(finalPosition, creationPreview.type);
+
+      // Reset creation preview
+      setCreationPreview({
+        isActive: false,
+        type: null,
+        startPosition: { x: 0, y: 0 },
+        currentPosition: { x: 0, y: 0 },
+      });
+    }
 
     // Reset mouse state
     setMouseState({
@@ -220,9 +371,13 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       button: 0,
     });
 
-    // Reset cursor
-    canvas.style.cursor = 'default';
-  }, []);
+    // Reset cursor based on active tool
+    if (isCreationTool(activeTool)) {
+      canvas.style.cursor = 'crosshair';
+    } else {
+      canvas.style.cursor = 'default';
+    }
+  }, [creationPreview, createObjectAtPosition, activeTool, isCreationTool]);
 
   // Handle context menu (right click)
   const handleContextMenu = useCallback(
