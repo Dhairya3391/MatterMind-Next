@@ -10,7 +10,10 @@ import type {
   PhysicsEngineConfig,
   SimulationState,
   LoadingState,
+  ObjectConfig,
+  Result,
 } from '@/lib/types';
+import { physicsEngineService } from '@/lib/physics/physics-engine-service';
 
 interface PhysicsStoreState {
   // Engine state
@@ -33,6 +36,7 @@ interface PhysicsStoreState {
   updateEngineConfig: (config: Partial<PhysicsEngineConfig>) => void;
 
   // Object management
+  createObject: (config: ObjectConfig) => Promise<Result<PhysicsObject>>;
   addObject: (object: PhysicsObject) => void;
   removeObject: (id: string) => void;
   updateObject: (id: string, updates: Partial<PhysicsObject>) => void;
@@ -105,6 +109,34 @@ export const usePhysicsStore = create<PhysicsStoreState>()(
       },
 
       // Object management
+      createObject: async (config) => {
+        try {
+          const result = physicsEngineService.createObject(config);
+
+          if (result.success) {
+            get().addObject(result.data);
+            return result;
+          } else {
+            get().setError(result.error?.message || 'Failed to create object');
+            return result;
+          }
+        } catch (error) {
+          const errorMessage =
+            error instanceof Error ? error.message : 'Unknown error';
+          get().setError(errorMessage);
+          return {
+            success: false,
+            error: {
+              name: 'ObjectCreationError',
+              message: errorMessage,
+              type: 'physics_engine' as any,
+              code: 'CREATION_FAILED',
+              timestamp: Date.now(),
+            },
+          };
+        }
+      },
+
       addObject: (object) => {
         set(
           (state) => ({
