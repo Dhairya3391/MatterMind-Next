@@ -128,3 +128,47 @@ export interface GestureData {
   velocity?: { x: number; y: number };
   direction?: 'up' | 'down' | 'left' | 'right';
 }
+
+/**
+ * Loading state types
+ */
+export type LoadingState = 'idle' | 'loading' | 'success' | 'error';
+
+/**
+ * Animation variants for Framer Motion
+ */
+export interface AnimationVariants {
+  initial?: any;
+  animate?: any;
+  exit?: any;
+  hover?: any;
+  tap?: any;
+  focus?: any;
+}
+
+/**
+ * Theme configuration
+ */
+export interface ThemeConfig {
+  colors: {
+    primary: string;
+    secondary: string;
+    accent: string;
+    background: string;
+    foreground: string;
+    muted: string;
+    border: string;
+  };
+  animations: {
+    duration: {
+      fast: number;
+      normal: number;
+      slow: number;
+    };
+    easing: {
+      default: string;
+      smooth: string;
+      bounce: string;
+    };
+  };
+}

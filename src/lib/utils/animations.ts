@@ -1,0 +1,383 @@
+/**
+ * Animation Utilities - Framer Motion variants and configurations
+ */
+
+import type { Variants, Transition } from 'framer-motion';
+
+// Common easing functions
+export const easings = {
+  easeInOut: [0.4, 0, 0.2, 1],
+  easeOut: [0, 0, 0.2, 1],
+  easeIn: [0.4, 0, 1, 1],
+  sharp: [0.4, 0, 0.6, 1],
+  spring: { type: 'spring', stiffness: 300, damping: 30 },
+  springBouncy: { type: 'spring', stiffness: 400, damping: 10 },
+  springGentle: { type: 'spring', stiffness: 200, damping: 20 },
+} as const;
+
+// Common durations
+export const durations = {
+  fast: 0.15,
+  normal: 0.25,
+  slow: 0.35,
+  slower: 0.5,
+} as const;
+
+// Page transition variants
+export const pageVariants: Variants = {
+  initial: {
+    opacity: 0,
+    y: 20,
+  },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+  exit: {
+    opacity: 0,
+    y: -20,
+    transition: {
+      duration: durations.fast,
+      ease: easings.easeIn,
+    },
+  },
+};
+
+// Modal/Dialog variants
+export const modalVariants: Variants = {
+  initial: {
+    opacity: 0,
+    scale: 0.95,
+    y: 10,
+  },
+  animate: {
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+  exit: {
+    opacity: 0,
+    scale: 0.95,
+    y: 10,
+    transition: {
+      duration: durations.fast,
+      ease: easings.easeIn,
+    },
+  },
+};
+
+// Sidebar slide variants
+export const sidebarVariants: Variants = {
+  closed: {
+    x: '-100%',
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeInOut,
+    },
+  },
+  open: {
+    x: 0,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeInOut,
+    },
+  },
+};
+
+// Toolbar variants
+export const toolbarVariants: Variants = {
+  hidden: {
+    y: '100%',
+    opacity: 0,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeIn,
+    },
+  },
+  visible: {
+    y: 0,
+    opacity: 1,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+};
+
+// Button interaction variants
+export const buttonVariants: Variants = {
+  idle: {
+    scale: 1,
+  },
+  hover: {
+    scale: 1.05,
+    transition: easings.springBouncy,
+  },
+  tap: {
+    scale: 0.95,
+    transition: {
+      duration: durations.fast,
+    },
+  },
+};
+
+// Card hover variants
+export const cardVariants: Variants = {
+  idle: {
+    y: 0,
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+  },
+  hover: {
+    y: -2,
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+};
+
+// List item stagger variants
+export const listVariants: Variants = {
+  hidden: {
+    opacity: 0,
+  },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05,
+      delayChildren: 0.1,
+    },
+  },
+};
+
+export const listItemVariants: Variants = {
+  hidden: {
+    opacity: 0,
+    x: -20,
+  },
+  visible: {
+    opacity: 1,
+    x: 0,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+};
+
+// Notification variants
+export const notificationVariants: Variants = {
+  initial: {
+    opacity: 0,
+    x: 300,
+    scale: 0.8,
+  },
+  animate: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+  exit: {
+    opacity: 0,
+    x: 300,
+    scale: 0.8,
+    transition: {
+      duration: durations.fast,
+      ease: easings.easeIn,
+    },
+  },
+};
+
+// Loading spinner variants
+export const spinnerVariants: Variants = {
+  animate: {
+    rotate: 360,
+    transition: {
+      duration: 1,
+      repeat: Infinity,
+      ease: 'linear',
+    },
+  },
+};
+
+// Pulse variants for loading states
+export const pulseVariants: Variants = {
+  animate: {
+    scale: [1, 1.05, 1],
+    opacity: [0.5, 1, 0.5],
+    transition: {
+      duration: 1.5,
+      repeat: Infinity,
+      ease: 'easeInOut',
+    },
+  },
+};
+
+// Fade in/out variants
+export const fadeVariants: Variants = {
+  hidden: {
+    opacity: 0,
+  },
+  visible: {
+    opacity: 1,
+    transition: {
+      duration: durations.normal,
+      ease: easings.easeOut,
+    },
+  },
+};
+
+// Scale variants
+export const scaleVariants: Variants = {
+  hidden: {
+    scale: 0,
+    opacity: 0,
+  },
+  visible: {
+    scale: 1,
+    opacity: 1,
+    transition: {
+      duration: durations.normal,
+      ease: easings.springGentle,
+    },
+  },
+};
+
+// Slide variants (for different directions)
+export const slideVariants = {
+  up: {
+    hidden: { y: 20, opacity: 0 },
+    visible: {
+      y: 0,
+      opacity: 1,
+      transition: {
+        duration: durations.normal,
+        ease: easings.easeOut,
+      },
+    },
+  },
+  down: {
+    hidden: { y: -20, opacity: 0 },
+    visible: {
+      y: 0,
+      opacity: 1,
+      transition: {
+        duration: durations.normal,
+        ease: easings.easeOut,
+      },
+    },
+  },
+  left: {
+    hidden: { x: 20, opacity: 0 },
+    visible: {
+      x: 0,
+      opacity: 1,
+      transition: {
+        duration: durations.normal,
+        ease: easings.easeOut,
+      },
+    },
+  },
+  right: {
+    hidden: { x: -20, opacity: 0 },
+    visible: {
+      x: 0,
+      opacity: 1,
+      transition: {
+        duration: durations.normal,
+        ease: easings.easeOut,
+      },
+    },
+  },
+} as const;
+
+// Physics object animation variants
+export const physicsObjectVariants: Variants = {
+  idle: {
+    scale: 1,
+    opacity: 0.8,
+  },
+  selected: {
+    scale: 1.05,
+    opacity: 1,
+    transition: easings.springGentle,
+  },
+  hover: {
+    scale: 1.02,
+    opacity: 0.9,
+    transition: easings.springBouncy,
+  },
+};
+
+// Canvas interaction variants
+export const canvasVariants: Variants = {
+  idle: {
+    cursor: 'default',
+  },
+  creating: {
+    cursor: 'crosshair',
+  },
+  selecting: {
+    cursor: 'pointer',
+  },
+  panning: {
+    cursor: 'grab',
+  },
+  dragging: {
+    cursor: 'grabbing',
+  },
+};
+
+// Utility functions for creating custom animations
+export const createStaggerAnimation = (
+  staggerDelay: number = 0.1,
+  childDelay: number = 0
+): Transition => ({
+  staggerChildren: staggerDelay,
+  delayChildren: childDelay,
+});
+
+export const createSpringAnimation = (
+  stiffness: number = 300,
+  damping: number = 30
+): Transition => ({
+  type: 'spring',
+  stiffness,
+  damping,
+});
+
+export const createTimingAnimation = (
+  duration: number = durations.normal,
+  ease: number[] | string = easings.easeOut
+): Transition => ({
+  duration,
+  ease,
+});
+
+// Reduced motion variants (for accessibility)
+export const reducedMotionVariants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+};
+
+// Helper function to get appropriate variants based on user preferences
+export const getMotionVariants = (
+  normalVariants: Variants,
+  prefersReducedMotion: boolean = false
+): Variants => {
+  return prefersReducedMotion ? reducedMotionVariants : normalVariants;
+};
