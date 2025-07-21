@@ -453,6 +453,10 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       event.preventDefault();
       canvas.focus();
 
+      // Disable keyboard navigation when mouse is used
+      setIsKeyboardNavigating(false);
+      setKeyboardFocusedObjectIndex(-1);
+
       const mousePos = getMousePosition(event);
       const worldPos = screenToWorld(mousePos);
 
@@ -674,36 +678,444 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     [getMousePosition]
   );
 
+  // Keyboard navigation state
+  const [keyboardFocusedObjectIndex, setKeyboardFocusedObjectIndex] =
+    useState<number>(-1);
+  const [isKeyboardNavigating, setIsKeyboardNavigating] = useState(false);
+  const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
+
+  // Handle viewport keyboard navigation
+  const handleViewportKeyNavigation = useCallback(
+    (key: string, shiftKey: boolean, ctrlKey: boolean) => {
+      const panAmount = shiftKey ? 50 : 20; // Larger movement with Shift
+      const zoomFactor = ctrlKey ? 1.2 : 1.1; // Larger zoom with Ctrl
+
+      switch (key) {
+        case 'ArrowUp':
+          if (ctrlKey) {
+            // Zoom in
+            const viewport = canvasRenderingService.getViewport();
+            const centerX = viewport.width / 2;
+            const centerY = viewport.height / 2;
+            canvasRenderingService.zoomViewport(
+              viewport.scale * zoomFactor,
+              centerX,
+              centerY
+            );
+          } else {
+            // Pan up
+            canvasRenderingService.panViewport(0, -panAmount);
+          }
+          break;
+        case 'ArrowDown':
+          if (ctrlKey) {
+            // Zoom out
+            const viewport = canvasRenderingService.getViewport();
+            const centerX = viewport.width / 2;
+            const centerY = viewport.height / 2;
+            canvasRenderingService.zoomViewport(
+              viewport.scale / zoomFactor,
+              centerX,
+              centerY
+            );
+          } else {
+            // Pan down
+            canvasRenderingService.panViewport(0, panAmount);
+          }
+          break;
+        case 'ArrowLeft':
+          if (!ctrlKey) {
+            // Pan left
+            canvasRenderingService.panViewport(-panAmount, 0);
+          }
+          break;
+        case 'ArrowRight':
+          if (!ctrlKey) {
+            // Pan right
+            canvasRenderingService.panViewport(panAmount, 0);
+          }
+          break;
+      }
+    },
+    []
+  );
+
   // Handle keyboard events for accessibility and shortcuts
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+      // Prevent default behavior for handled keys
+      const handledKeys = [
+        'Escape',
+        'Delete',
+        'Backspace',
+        'a',
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Enter',
+        ' ',
+        'Tab',
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        'r',
+        'c',
+        'p',
+        't',
+        'h',
+        's',
+        'o',
+        'z',
+        'y',
+      ];
+
+      if (
+        handledKeys.includes(event.key) ||
+        (event.ctrlKey && ['a', 'z', 'y'].includes(event.key.toLowerCase()))
+      ) {
+        event.preventDefault();
+      }
+
+      // Enable keyboard navigation mode
+      setIsKeyboardNavigating(true);
+
       switch (event.key) {
         case 'Escape':
-          // Clear selection on Escape
-          clearSelection();
+          // Close help overlay first, then clear selection
+          if (showKeyboardHelp) {
+            setShowKeyboardHelp(false);
+          } else {
+            // Clear selection and exit keyboard navigation
+            clearSelection();
+            setKeyboardFocusedObjectIndex(-1);
+            setIsKeyboardNavigating(false);
+          }
           break;
+
         case 'Delete':
         case 'Backspace':
           // TODO: Delete selected objects - will be implemented in future tasks
           if (selectedObjects.length > 0) {
             console.log('Delete key pressed for objects:', selectedObjects);
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Delete Action',
+              message: `Delete functionality will be available in future updates`,
+              duration: 2000,
+            });
           }
           break;
+
         case 'a':
           if (event.ctrlKey || event.metaKey) {
             // Select all objects with Ctrl+A
-            event.preventDefault();
             const allObjectIds = objects.map((obj) => obj.id);
             if (allObjectIds.length > 0) {
-              // Use the selectMultipleObjects method from the store
               const { selectMultipleObjects } = usePhysicsStore.getState();
               selectMultipleObjects(allObjectIds);
+              addNotification({
+                type: NotificationType.SUCCESS,
+                title: 'Selection',
+                message: `Selected all ${allObjectIds.length} objects`,
+                duration: 2000,
+              });
             }
+          }
+          break;
+
+        case 'ArrowUp':
+        case 'ArrowDown':
+        case 'ArrowLeft':
+        case 'ArrowRight':
+          if (event.altKey || objects.length === 0 || !isKeyboardNavigating) {
+            // Viewport navigation with Alt key or when no objects exist
+            handleViewportKeyNavigation(
+              event.key,
+              event.shiftKey,
+              event.ctrlKey
+            );
+
+            const action = event.ctrlKey
+              ? event.key === 'ArrowUp'
+                ? 'Zoomed in'
+                : event.key === 'ArrowDown'
+                  ? 'Zoomed out'
+                  : ''
+              : `Panned ${event.key.replace('Arrow', '').toLowerCase()}`;
+
+            if (action) {
+              addNotification({
+                type: NotificationType.INFO,
+                title: 'Viewport',
+                message: action,
+                duration: 800,
+              });
+            }
+          } else {
+            // Navigate through objects with arrow keys
+            let newIndex = keyboardFocusedObjectIndex;
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+              newIndex = (keyboardFocusedObjectIndex + 1) % objects.length;
+            } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+              newIndex =
+                keyboardFocusedObjectIndex <= 0
+                  ? objects.length - 1
+                  : keyboardFocusedObjectIndex - 1;
+            }
+
+            setKeyboardFocusedObjectIndex(newIndex);
+
+            // Announce the focused object to screen readers
+            const focusedObject = objects[newIndex];
+            if (focusedObject) {
+              addNotification({
+                type: NotificationType.INFO,
+                title: 'Navigation',
+                message: `Focused on ${focusedObject.type} object`,
+                duration: 1000,
+              });
+            }
+          }
+          break;
+
+        case 'Enter':
+        case ' ':
+          // Select/toggle selection of focused object
+          if (
+            keyboardFocusedObjectIndex >= 0 &&
+            keyboardFocusedObjectIndex < objects.length
+          ) {
+            const objectId = objects[keyboardFocusedObjectIndex].id;
+            if (event.shiftKey) {
+              toggleObjectSelection(objectId);
+            } else {
+              selectObject(objectId);
+            }
+
+            addNotification({
+              type: NotificationType.SUCCESS,
+              title: 'Selection',
+              message: `${event.shiftKey ? 'Toggled' : 'Selected'} ${objects[keyboardFocusedObjectIndex].type} object`,
+              duration: 1500,
+            });
+          }
+          break;
+
+        // Tool selection shortcuts
+        case '1':
+          useUIStore.getState().setActiveTool(ToolType.SELECT);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Select tool activated',
+            duration: 1000,
+          });
+          break;
+        case '2':
+          useUIStore.getState().setActiveTool(ToolType.RECTANGLE);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Rectangle tool activated',
+            duration: 1000,
+          });
+          break;
+        case '3':
+          useUIStore.getState().setActiveTool(ToolType.CIRCLE);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Circle tool activated',
+            duration: 1000,
+          });
+          break;
+        case '4':
+          useUIStore.getState().setActiveTool(ToolType.POLYGON);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Polygon tool activated',
+            duration: 1000,
+          });
+          break;
+        case '5':
+          useUIStore.getState().setActiveTool(ToolType.TRIANGLE);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Triangle tool activated',
+            duration: 1000,
+          });
+          break;
+        case '6':
+          useUIStore.getState().setActiveTool(ToolType.PENTAGON);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Pentagon tool activated',
+            duration: 1000,
+          });
+          break;
+        case '7':
+          useUIStore.getState().setActiveTool(ToolType.STAR);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Tool Changed',
+            message: 'Star tool activated',
+            duration: 1000,
+          });
+          break;
+
+        // Quick actions
+        case 'r':
+          if (!event.ctrlKey && !event.metaKey) {
+            useUIStore.getState().setActiveTool(ToolType.RECTANGLE);
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Tool Changed',
+              message: 'Rectangle tool activated',
+              duration: 1000,
+            });
+          }
+          break;
+        case 'c':
+          if (!event.ctrlKey && !event.metaKey) {
+            useUIStore.getState().setActiveTool(ToolType.CIRCLE);
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Tool Changed',
+              message: 'Circle tool activated',
+              duration: 1000,
+            });
+          }
+          break;
+        case 'p':
+          if (!event.ctrlKey && !event.metaKey) {
+            useUIStore.getState().setActiveTool(ToolType.POLYGON);
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Tool Changed',
+              message: 'Polygon tool activated',
+              duration: 1000,
+            });
+          }
+          break;
+        case 't':
+          if (!event.ctrlKey && !event.metaKey) {
+            useUIStore.getState().setActiveTool(ToolType.TRIANGLE);
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Tool Changed',
+              message: 'Triangle tool activated',
+              duration: 1000,
+            });
+          }
+          break;
+        case 's':
+          if (!event.ctrlKey && !event.metaKey) {
+            useUIStore.getState().setActiveTool(ToolType.SELECT);
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Tool Changed',
+              message: 'Select tool activated',
+              duration: 1000,
+            });
+          }
+          break;
+
+        // Viewport controls
+        case 'o':
+          // Reset viewport to origin
+          const resetResult = canvasRenderingService.setViewport(0, 0, 1);
+          if (resetResult.success) {
+            addNotification({
+              type: NotificationType.SUCCESS,
+              title: 'Viewport',
+              message: 'Viewport reset to origin',
+              duration: 1500,
+            });
+          }
+          break;
+
+        case 'h':
+          // Toggle help/shortcuts overlay
+          setShowKeyboardHelp(!showKeyboardHelp);
+          addNotification({
+            type: NotificationType.INFO,
+            title: 'Keyboard Help',
+            message: showKeyboardHelp
+              ? 'Keyboard help hidden'
+              : 'Keyboard help shown',
+            duration: 1500,
+          });
+          break;
+
+        // Undo/Redo (placeholder for future implementation)
+        case 'z':
+          if (event.ctrlKey || event.metaKey) {
+            if (event.shiftKey) {
+              // Redo
+              addNotification({
+                type: NotificationType.INFO,
+                title: 'Redo',
+                message:
+                  'Redo functionality will be available in future updates',
+                duration: 2000,
+              });
+            } else {
+              // Undo
+              addNotification({
+                type: NotificationType.INFO,
+                title: 'Undo',
+                message:
+                  'Undo functionality will be available in future updates',
+                duration: 2000,
+              });
+            }
+          }
+          break;
+        case 'y':
+          if (event.ctrlKey || event.metaKey) {
+            // Redo (alternative shortcut)
+            addNotification({
+              type: NotificationType.INFO,
+              title: 'Redo',
+              message: 'Redo functionality will be available in future updates',
+              duration: 2000,
+            });
           }
           break;
       }
     },
-    [clearSelection, selectedObjects, objects]
+    [
+      clearSelection,
+      selectedObjects,
+      objects,
+      keyboardFocusedObjectIndex,
+      selectObject,
+      toggleObjectSelection,
+      addNotification,
+      showKeyboardHelp,
+      handleViewportKeyNavigation,
+      isKeyboardNavigating,
+    ]
+  );
+
+  // Handle key up events
+  const handleKeyUp = useCallback(
+    (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+      // Reset keyboard navigation mode on Tab key release
+      if (event.key === 'Tab') {
+        setIsKeyboardNavigating(true);
+      }
+    },
+    []
   );
 
   // Handle canvas resize
@@ -908,19 +1320,72 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         onMouseUp={handleMouseUp}
         onContextMenu={handleContextMenu}
         onWheel={handleWheel}
-        onKeyDown={handleKeyDown}
         onMouseLeave={handleMouseUp} // Treat mouse leave as mouse up to prevent stuck states
+        // Keyboard events
+        onKeyDown={handleKeyDown}
+        onKeyUp={handleKeyUp}
         // Touch events
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
-        aria-label="Physics simulation canvas - supports touch gestures including tap, long press, pinch-to-zoom, and pan"
+        // Accessibility attributes
+        aria-label={`Physics simulation canvas with ${objects.length} objects. Use arrow keys to navigate objects, Enter or Space to select, number keys 1-7 to switch tools. Press H for help.`}
+        aria-describedby="canvas-instructions"
+        aria-live="polite"
+        aria-atomic="false"
         role="application"
+        data-keyboard-navigating={isKeyboardNavigating}
+        data-focused-object-index={keyboardFocusedObjectIndex}
       />
+
+      {/* Hidden instructions for screen readers */}
+      <div id="canvas-instructions" className="sr-only">
+        <p>
+          Interactive physics simulation canvas. Use the following keyboard
+          shortcuts:
+        </p>
+        <ul>
+          <li>
+            Arrow keys: Navigate between objects or pan viewport (with Alt key)
+          </li>
+          <li>Enter or Space: Select focused object</li>
+          <li>Shift + Enter/Space: Toggle selection of focused object</li>
+          <li>Escape: Clear selection and exit keyboard navigation</li>
+          <li>Ctrl/Cmd + A: Select all objects</li>
+          <li>
+            Number keys 1-7: Switch between tools (1=Select, 2=Rectangle,
+            3=Circle, etc.)
+          </li>
+          <li>
+            Letter keys: Quick tool access (S=Select, R=Rectangle, C=Circle,
+            P=Polygon, T=Triangle)
+          </li>
+          <li>Ctrl + Arrow Up/Down: Zoom in/out</li>
+          <li>Shift + Arrow keys: Pan viewport faster</li>
+          <li>O: Reset viewport to origin</li>
+          <li>H: Show keyboard shortcuts help</li>
+          <li>Delete/Backspace: Delete selected objects</li>
+        </ul>
+      </div>
 
       {/* Canvas overlay for visual feedback and UI elements */}
       <div className="absolute inset-0 pointer-events-none">
+        {/* Keyboard navigation indicator */}
+        {isKeyboardNavigating &&
+          keyboardFocusedObjectIndex >= 0 &&
+          keyboardFocusedObjectIndex < objects.length && (
+            <div className="absolute top-2 right-2 bg-accent/10 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-accent-foreground border border-accent/20 shadow-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
+                <span>
+                  Keyboard focus: {objects[keyboardFocusedObjectIndex]?.type} (
+                  {keyboardFocusedObjectIndex + 1}/{objects.length})
+                </span>
+              </div>
+            </div>
+          )}
+
         {/* Selection indicators */}
         {selectedObjects.length > 0 && (
           <div className="absolute top-2 left-2 bg-primary/10 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-primary border border-primary/20 shadow-sm">
@@ -1080,6 +1545,177 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
           </div>
         )}
 
+        {/* Keyboard shortcuts help overlay */}
+        {showKeyboardHelp && (
+          <div className="absolute inset-4 bg-background/95 backdrop-blur-sm rounded-lg border border-border shadow-lg pointer-events-auto z-50">
+            <div className="p-6 h-full overflow-y-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-foreground">
+                  Keyboard Shortcuts
+                </h3>
+                <button
+                  onClick={() => setShowKeyboardHelp(false)}
+                  className="p-2 hover:bg-accent rounded-md transition-colors"
+                  aria-label="Close keyboard shortcuts help"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={1.5}
+                    stroke="currentColor"
+                    className="w-5 h-5"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                <div>
+                  <h4 className="font-medium text-foreground mb-3">
+                    Navigation
+                  </h4>
+                  <div className="space-y-2 text-muted-foreground">
+                    <div className="flex justify-between">
+                      <span>Arrow Keys</span>
+                      <span>Navigate objects</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Alt + Arrow Keys</span>
+                      <span>Pan viewport</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Ctrl + ↑/↓</span>
+                      <span>Zoom in/out</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Shift + Arrow Keys</span>
+                      <span>Fast pan</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>O</span>
+                      <span>Reset viewport</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium text-foreground mb-3">
+                    Selection
+                  </h4>
+                  <div className="space-y-2 text-muted-foreground">
+                    <div className="flex justify-between">
+                      <span>Enter / Space</span>
+                      <span>Select object</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Shift + Enter/Space</span>
+                      <span>Toggle selection</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Ctrl + A</span>
+                      <span>Select all</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Escape</span>
+                      <span>Clear selection</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Delete</span>
+                      <span>Delete selected</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium text-foreground mb-3">
+                    Tools (Numbers)
+                  </h4>
+                  <div className="space-y-2 text-muted-foreground">
+                    <div className="flex justify-between">
+                      <span>1</span>
+                      <span>Select tool</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>2</span>
+                      <span>Rectangle</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>3</span>
+                      <span>Circle</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>4</span>
+                      <span>Polygon</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>5</span>
+                      <span>Triangle</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>6</span>
+                      <span>Pentagon</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>7</span>
+                      <span>Star</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium text-foreground mb-3">
+                    Tools (Letters)
+                  </h4>
+                  <div className="space-y-2 text-muted-foreground">
+                    <div className="flex justify-between">
+                      <span>S</span>
+                      <span>Select tool</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>R</span>
+                      <span>Rectangle</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>C</span>
+                      <span>Circle</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>P</span>
+                      <span>Polygon</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>T</span>
+                      <span>Triangle</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>H</span>
+                      <span>Toggle this help</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-border">
+                <p className="text-xs text-muted-foreground">
+                  Press{' '}
+                  <kbd className="px-1 py-0.5 bg-muted rounded text-xs">H</kbd>{' '}
+                  to toggle this help overlay, or{' '}
+                  <kbd className="px-1 py-0.5 bg-muted rounded text-xs">
+                    Escape
+                  </kbd>{' '}
+                  to close.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Viewport info (for debugging - can be removed in production) */}
         {process.env.NODE_ENV === 'development' && (
           <div className="absolute bottom-2 right-2 bg-muted/80 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-muted-foreground border border-border">
@@ -1095,6 +1731,10 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
             {isGestureActive && <div>Touch: Active</div>}
             {touchState.isPinching && (
               <div>Pinch: {touchState.lastPinchScale.toFixed(2)}</div>
+            )}
+            {isKeyboardNavigating && <div>Keyboard: Active</div>}
+            {keyboardFocusedObjectIndex >= 0 && (
+              <div>Focus: {keyboardFocusedObjectIndex}</div>
             )}
           </div>
         )}
