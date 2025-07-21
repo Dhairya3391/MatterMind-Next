@@ -1,6 +1,8 @@
 // UI components will be exported here
 export { Button } from './button';
 export { Input } from './input';
+export { Label } from './label';
+export { Checkbox } from './checkbox';
 export {
   Card,
   CardContent,
@@ -18,3 +20,13 @@ export {
   DialogTitle,
   DialogTrigger,
 } from './dialog';
+export {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SelectGroup,
+  SelectLabel,
+  SelectSeparator,
+} from './select';

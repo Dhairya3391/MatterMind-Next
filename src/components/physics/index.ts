@@ -1,3 +1,5 @@
-// Physics components will be exported here
-// Placeholder export to avoid TypeScript errors
-export {};
+// Physics components exports
+export { PhysicsCanvas } from './PhysicsCanvas';
+export { ObjectForm } from './ObjectForm';
+export { ObjectsList } from './ObjectsList';
+export { SimulationControls } from './SimulationControls';
