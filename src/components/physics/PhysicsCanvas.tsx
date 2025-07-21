@@ -4,8 +4,9 @@ import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { canvasRenderingService } from '@/lib/services/canvas-rendering-service';
+import { useTouchGestures } from '@/hooks/useTouchGestures';
 import type { Position, ObjectType, ObjectConfig } from '@/lib/types/physics';
-import { ToolType, NotificationType } from '@/lib/types/ui';
+import { ToolType, NotificationType, type GestureData } from '@/lib/types/ui';
 import { cn } from '@/lib/utils';
 
 interface PhysicsCanvasProps {
@@ -64,6 +65,15 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
 
   // Hover state tracking
   const [hoveredObjectId, setHoveredObjectId] = useState<string | null>(null);
+
+  // Touch interaction state
+  const [touchState, setTouchState] = useState({
+    isActive: false,
+    lastTapTime: 0,
+    lastTapPosition: { x: 0, y: 0 },
+    isPinching: false,
+    lastPinchScale: 1,
+  });
 
   // Store hooks
   const {
@@ -204,6 +214,235 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     },
     [objects]
   );
+
+  // Haptic feedback helper
+  const triggerHapticFeedback = useCallback(
+    (type: 'light' | 'medium' | 'heavy' = 'light') => {
+      if ('vibrate' in navigator) {
+        const patterns = {
+          light: [10],
+          medium: [20],
+          heavy: [30],
+        };
+        navigator.vibrate(patterns[type]);
+      }
+    },
+    []
+  );
+
+  // Touch gesture handlers
+  const handleTap = useCallback(
+    (data: GestureData) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const screenPos: Position = {
+        x: data.position.x - rect.left,
+        y: data.position.y - rect.top,
+      };
+      const worldPos = screenToWorld(screenPos);
+
+      // Handle tap based on active tool
+      if (activeTool === ToolType.SELECT) {
+        const objectId = findObjectAtPosition(worldPos);
+
+        if (objectId) {
+          // Check for double tap (within 300ms)
+          const now = Date.now();
+          const timeSinceLastTap = now - touchState.lastTapTime;
+          const distanceFromLastTap = Math.sqrt(
+            Math.pow(data.position.x - touchState.lastTapPosition.x, 2) +
+              Math.pow(data.position.y - touchState.lastTapPosition.y, 2)
+          );
+
+          if (timeSinceLastTap < 300 && distanceFromLastTap < 30) {
+            // Double tap - toggle selection
+            toggleObjectSelection(objectId);
+            triggerHapticFeedback('medium');
+          } else {
+            // Single tap - select object
+            selectObject(objectId);
+            triggerHapticFeedback('light');
+          }
+
+          setTouchState((prev) => ({
+            ...prev,
+            lastTapTime: now,
+            lastTapPosition: data.position,
+          }));
+        } else {
+          // Tap on empty space - clear selection
+          clearSelection();
+          triggerHapticFeedback('light');
+        }
+      } else if (isCreationTool(activeTool)) {
+        // Create object at tap position
+        const objectType = toolToObjectType(activeTool);
+        if (objectType) {
+          createObjectAtPosition(worldPos, objectType);
+          triggerHapticFeedback('medium');
+        }
+      }
+    },
+    [
+      activeTool,
+      screenToWorld,
+      findObjectAtPosition,
+      selectObject,
+      clearSelection,
+      toggleObjectSelection,
+      isCreationTool,
+      toolToObjectType,
+      createObjectAtPosition,
+      touchState.lastTapTime,
+      touchState.lastTapPosition,
+      triggerHapticFeedback,
+    ]
+  );
+
+  const handleLongPress = useCallback(
+    (data: GestureData) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const screenPos: Position = {
+        x: data.position.x - rect.left,
+        y: data.position.y - rect.top,
+      };
+      const worldPos = screenToWorld(screenPos);
+      const objectId = findObjectAtPosition(worldPos);
+
+      // Show context menu or additional options on long press
+      if (objectId) {
+        // Select object if not already selected
+        if (!selectedObjects.includes(objectId)) {
+          selectObject(objectId);
+        }
+
+        triggerHapticFeedback('heavy');
+
+        // TODO: Show context menu - will be implemented in future tasks
+        addNotification({
+          type: NotificationType.INFO,
+          title: 'Long Press',
+          message: 'Context menu will be available in future updates',
+          duration: 2000,
+        });
+      }
+    },
+    [
+      screenToWorld,
+      findObjectAtPosition,
+      selectedObjects,
+      selectObject,
+      addNotification,
+      triggerHapticFeedback,
+    ]
+  );
+
+  const handlePinch = useCallback(
+    (data: GestureData) => {
+      if (!data.scale) return;
+
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const screenPos: Position = {
+        x: data.position.x - rect.left,
+        y: data.position.y - rect.top,
+      };
+
+      // Calculate zoom based on pinch scale change
+      const scaleChange = data.scale / touchState.lastPinchScale;
+      const viewport = canvasRenderingService.getViewport();
+      const newScale = viewport.scale * scaleChange;
+
+      // Apply zoom at pinch center
+      const zoomResult = canvasRenderingService.zoomViewport(
+        newScale,
+        screenPos.x,
+        screenPos.y
+      );
+
+      if (!zoomResult.success) {
+        console.warn('Failed to zoom viewport:', zoomResult.error);
+      } else {
+        // Provide subtle haptic feedback for zoom
+        if (Math.abs(scaleChange - 1) > 0.1) {
+          triggerHapticFeedback('light');
+        }
+      }
+
+      setTouchState((prev) => ({
+        ...prev,
+        isPinching: true,
+        lastPinchScale: data.scale || 1,
+      }));
+    },
+    [touchState.lastPinchScale, triggerHapticFeedback]
+  );
+
+  const handlePan = useCallback(
+    (data: GestureData) => {
+      if (!data.velocity || touchState.isPinching) return;
+
+      // Use velocity for smooth panning
+      const panResult = canvasRenderingService.panViewport(
+        -data.velocity.x * 10, // Scale velocity for better feel
+        -data.velocity.y * 10
+      );
+
+      if (!panResult.success) {
+        console.warn('Failed to pan viewport:', panResult.error);
+      }
+    },
+    [touchState.isPinching]
+  );
+
+  const handleSwipe = useCallback(
+    (data: GestureData) => {
+      if (!data.velocity || !data.direction) return;
+
+      // Handle swipe gestures for navigation
+      const swipeThreshold = 0.5;
+
+      if (
+        Math.abs(data.velocity.x) > swipeThreshold ||
+        Math.abs(data.velocity.y) > swipeThreshold
+      ) {
+        // Fast pan based on swipe direction and velocity
+        const panX = data.velocity.x * 50;
+        const panY = data.velocity.y * 50;
+
+        const panResult = canvasRenderingService.panViewport(-panX, -panY);
+        if (!panResult.success) {
+          console.warn('Failed to pan viewport:', panResult.error);
+        } else {
+          // Provide haptic feedback for successful swipe
+          triggerHapticFeedback('light');
+        }
+      }
+    },
+    [triggerHapticFeedback]
+  );
+
+  // Initialize touch gesture handlers
+  const {
+    handleTouchStart,
+    handleTouchMove,
+    handleTouchEnd,
+    handleTouchCancel,
+    isGestureActive,
+  } = useTouchGestures({
+    onTap: handleTap,
+    onLongPress: handleLongPress,
+    onPinch: handlePinch,
+    onPan: handlePan,
+    onSwipe: handleSwipe,
+  });
 
   // Handle mouse down events
   const handleMouseDown = useCallback(
@@ -572,6 +811,18 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     canvasRenderingService.setVisualFeedbackState(feedbackState);
   }, [selectedObjects, hoveredObjectId, creationPreview]);
 
+  // Reset touch state when gesture ends
+  useEffect(() => {
+    if (!isGestureActive) {
+      setTouchState((prev) => ({
+        ...prev,
+        isActive: false,
+        isPinching: false,
+        lastPinchScale: 1,
+      }));
+    }
+  }, [isGestureActive]);
+
   // Loading state
   if (!isInitialized && !error) {
     return (
@@ -651,6 +902,7 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
           userSelect: 'none', // Prevent text selection
         }}
         tabIndex={0} // Make canvas focusable for keyboard events
+        // Mouse events
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -658,7 +910,12 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         onWheel={handleWheel}
         onKeyDown={handleKeyDown}
         onMouseLeave={handleMouseUp} // Treat mouse leave as mouse up to prevent stuck states
-        aria-label="Physics simulation canvas"
+        // Touch events
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
+        aria-label="Physics simulation canvas - supports touch gestures including tap, long press, pinch-to-zoom, and pan"
         role="application"
       />
 
@@ -715,7 +972,45 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
                   d="M12 4.5v15m7.5-7.5h-15"
                 />
               </svg>
-              <span>Click to create {toolToObjectType(activeTool)}</span>
+              <span className="hidden sm:inline">
+                Click to create {toolToObjectType(activeTool)}
+              </span>
+              <span className="sm:hidden">
+                Tap to create {toolToObjectType(activeTool)}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Touch gesture indicator */}
+        {isGestureActive && (
+          <div className="absolute top-2 right-2 bg-blue-500/10 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-blue-600 border border-blue-500/20 shadow-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+              <span>Touch active</span>
+            </div>
+          </div>
+        )}
+
+        {/* Pinch zoom indicator */}
+        {touchState.isPinching && (
+          <div className="absolute top-2 left-1/2 transform -translate-x-1/2 bg-green-500/10 backdrop-blur-sm rounded-md px-4 py-2 text-sm text-green-600 border border-green-500/20 shadow-sm">
+            <div className="flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={1.5}
+                stroke="currentColor"
+                className="w-4 h-4"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+                />
+              </svg>
+              <span>Pinch to zoom</span>
             </div>
           </div>
         )}
@@ -787,7 +1082,7 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
 
         {/* Viewport info (for debugging - can be removed in production) */}
         {process.env.NODE_ENV === 'development' && (
-          <div className="absolute top-2 right-2 bg-muted/80 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-muted-foreground border border-border">
+          <div className="absolute bottom-2 right-2 bg-muted/80 backdrop-blur-sm rounded-md px-3 py-2 text-xs text-muted-foreground border border-border">
             <div>Objects: {objects.length}</div>
             <div>Tool: {activeTool}</div>
             <div>Selected: {selectedObjects.length}</div>
@@ -796,6 +1091,10 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
             )}
             {creationPreview.isActive && (
               <div>Preview: {creationPreview.type}</div>
+            )}
+            {isGestureActive && <div>Touch: Active</div>}
+            {touchState.isPinching && (
+              <div>Pinch: {touchState.lastPinchScale.toFixed(2)}</div>
             )}
           </div>
         )}
