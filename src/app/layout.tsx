@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { ThemeProvider } from '@/components/common/ThemeProvider';
 import { NotificationSystem } from '@/components/common/NotificationSystem';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import './globals.css';
 
 const geistSans = localFont({
@@ -22,7 +23,12 @@ export const metadata: Metadata = {
   keywords:
     'physics, simulation, matter.js, 2d physics, interactive, education',
   authors: [{ name: 'MatterMind Team' }],
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
+};
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
     { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
@@ -45,7 +51,12 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange={false}
         >
-          {children}
+          <ErrorBoundary
+            level="page"
+            showDetails={process.env.NODE_ENV === 'development'}
+          >
+            {children}
+          </ErrorBoundary>
           <NotificationSystem />
         </ThemeProvider>
       </body>

@@ -39,15 +39,33 @@ export function Skeleton({
     circular: 'rounded-full',
   };
 
-  const { style, ...restProps } = props;
+  const className_ = cn(baseClasses, variantClasses[variant], className);
+
+  if (!animate) {
+    return <div className={className_} {...props} />;
+  }
+
+  // Create a safe props object for motion.div by explicitly handling known problematic properties
+  const safeProps = Object.fromEntries(
+    Object.entries(props).filter(([key]) => {
+      // Filter out HTML animation events that conflict with Framer Motion
+      return ![
+        'onAnimationStart',
+        'onAnimationEnd',
+        'onAnimationIteration',
+        'onDragStart',
+        'onDragEnd',
+        'onDrag',
+      ].includes(key);
+    })
+  );
 
   return (
     <motion.div
-      className={cn(baseClasses, variantClasses[variant], className)}
-      variants={animate ? shimmerVariants : undefined}
-      animate={animate ? 'animate' : undefined}
-      style={style}
-      {...restProps}
+      className={className_}
+      variants={shimmerVariants}
+      animate="animate"
+      {...safeProps}
     />
   );
 }

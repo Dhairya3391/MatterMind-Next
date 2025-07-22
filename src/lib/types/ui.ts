@@ -138,12 +138,12 @@ export type LoadingState = 'idle' | 'loading' | 'success' | 'error';
  * Animation variants for Framer Motion
  */
 export interface AnimationVariants {
-  initial?: any;
-  animate?: any;
-  exit?: any;
-  hover?: any;
-  tap?: any;
-  focus?: any;
+  initial?: Record<string, unknown>;
+  animate?: Record<string, unknown>;
+  exit?: Record<string, unknown>;
+  hover?: Record<string, unknown>;
+  tap?: Record<string, unknown>;
+  focus?: Record<string, unknown>;
 }
 
 /**

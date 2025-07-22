@@ -2,6 +2,11 @@
  * Common Components - Shared UI components used throughout the application
  */
 
+export {
+  AnimatedButton,
+  PhysicsButton,
+  FloatingActionButton,
+} from './AnimatedButton';
 export { LoadingSpinner } from './LoadingSpinner';
 export {
   Skeleton,
@@ -23,6 +28,11 @@ export {
 } from './LoadingStates';
 export { ThemeProvider } from './ThemeProvider';
 export { ThemeToggle } from './ThemeToggle';
+export {
+  ThemeTransition,
+  ThemeAwareMotion,
+  useColorTransition,
+} from './ThemeTransition';
 export { NotificationSystem, useNotifications } from './NotificationSystem';
 export {
   MotionWrapper,
@@ -33,3 +43,17 @@ export {
   StaggerContainer,
   StaggerItem,
 } from './MotionWrapper';
+export {
+  ErrorBoundary,
+  withErrorBoundary,
+  useErrorHandler,
+  PhysicsErrorBoundary,
+  CanvasErrorBoundary,
+} from './ErrorBoundary';
+export {
+  FeedbackWidget,
+  QuickFeedback,
+  ErrorFeedback,
+  useFeedback,
+} from './UserFeedback';
+export { ErrorHandlingDemo } from './ErrorHandlingDemo';

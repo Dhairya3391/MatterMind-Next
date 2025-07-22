@@ -1,12 +1,20 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { cn } from '@/lib/utils';
 import { Breakpoint } from '@/lib/types/ui';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ToolBar } from './ToolBar';
+import {
+  sidebarVariants,
+  toolbarVariants,
+  fadeVariants,
+  durations,
+  easings,
+} from '@/lib/utils/animations';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -53,59 +61,119 @@ export function AppShell({ children }: AppShellProps) {
   }, [setBreakpoint, setIsMobile]);
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden">
+    <motion.div
+      className="flex h-screen bg-background text-foreground overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: durations.normal, ease: easings.easeOut }}
+    >
       {/* Sidebar */}
-      <div
-        className={cn(
-          'transition-all duration-300 ease-in-out border-r border-border bg-card',
-          isSidebarOpen && !isMobile ? 'flex-shrink-0' : 'w-0',
-          isMobile && isSidebarOpen && 'fixed inset-y-0 left-0 z-50 shadow-lg'
+      <AnimatePresence mode="wait">
+        {(isSidebarOpen || !isMobile) && (
+          <motion.div
+            key="sidebar"
+            className={cn(
+              'border-r border-border bg-card/95 backdrop-blur-sm',
+              isMobile && 'fixed inset-y-0 left-0 z-50 shadow-2xl'
+            )}
+            variants={sidebarVariants}
+            initial={isMobile ? 'closed' : false}
+            animate="open"
+            exit="closed"
+            style={{
+              width: isMobile ? '320px' : `${sidebarWidth}px`,
+            }}
+            transition={{
+              duration: durations.normal,
+              ease: easings.easeInOut,
+            }}
+          >
+            <Sidebar />
+          </motion.div>
         )}
-        style={{
-          width:
-            isSidebarOpen && !isMobile
-              ? `${sidebarWidth}px`
-              : isMobile && isSidebarOpen
-                ? '320px'
-                : '0px',
-        }}
-      >
-        <Sidebar />
-      </div>
+      </AnimatePresence>
 
       {/* Mobile sidebar overlay */}
-      {isMobile && isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40"
-          onClick={() => useUIStore.getState().closeSidebar()}
-        />
-      )}
+      <AnimatePresence>
+        {isMobile && isSidebarOpen && (
+          <motion.div
+            className="fixed inset-0 bg-black/50 z-40"
+            variants={fadeVariants}
+            initial="hidden"
+            animate="visible"
+            exit="hidden"
+            transition={{ duration: durations.fast }}
+            onClick={() => useUIStore.getState().closeSidebar()}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Main content area */}
-      <div className="flex flex-col flex-1 min-w-0">
+      <motion.div
+        className="flex flex-col flex-1 min-w-0"
+        animate={{
+          marginLeft: isSidebarOpen && !isMobile ? 0 : 0,
+        }}
+        transition={{
+          duration: durations.normal,
+          ease: easings.easeInOut,
+        }}
+      >
         {/* Header */}
-        <Header />
+        <motion.div
+          initial={{ y: -20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{
+            duration: durations.normal,
+            delay: 0.1,
+            ease: easings.easeOut,
+          }}
+        >
+          <Header />
+        </motion.div>
 
         {/* Main content */}
-        <main className="flex-1 relative overflow-hidden">{children}</main>
+        <motion.main
+          className="flex-1 relative overflow-hidden"
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{
+            duration: durations.normal,
+            delay: 0.2,
+            ease: easings.easeOut,
+          }}
+        >
+          {children}
+        </motion.main>
 
         {/* Toolbar - positioned based on screen size and preference */}
-        {isToolbarVisible && (
-          <div
-            className={cn(
-              'z-30',
-              toolbarPosition === 'floating' &&
-                !isMobile &&
-                'absolute bottom-4 left-1/2 transform -translate-x-1/2',
-              toolbarPosition === 'bottom' || isMobile
-                ? 'border-t border-border bg-card'
-                : ''
-            )}
-          >
-            <ToolBar />
-          </div>
-        )}
-      </div>
-    </div>
+        <AnimatePresence>
+          {isToolbarVisible && (
+            <motion.div
+              className={cn(
+                'z-30',
+                toolbarPosition === 'floating' &&
+                  !isMobile &&
+                  'absolute bottom-4 left-1/2 transform -translate-x-1/2',
+                toolbarPosition === 'bottom' || isMobile
+                  ? 'border-t border-border bg-card/95 backdrop-blur-sm'
+                  : ''
+              )}
+              variants={toolbarVariants}
+              initial="hidden"
+              animate="visible"
+              exit="hidden"
+              transition={{
+                duration: durations.normal,
+                delay: 0.3,
+                ease: easings.easeOut,
+              }}
+            >
+              <ToolBar />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
   );
 }

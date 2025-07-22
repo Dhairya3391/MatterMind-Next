@@ -361,10 +361,10 @@ export const createSpringAnimation = (
 
 export const createTimingAnimation = (
   duration: number = durations.normal,
-  ease: number[] | string = easings.easeOut
+  ease: readonly number[] | string = easings.easeOut
 ): Transition => ({
   duration,
-  ease,
+  ease: ease as number[] | string,
 });
 
 // Reduced motion variants (for accessibility)
@@ -381,3 +381,208 @@ export const getMotionVariants = (
 ): Variants => {
   return prefersReducedMotion ? reducedMotionVariants : normalVariants;
 };
+
+// Enhanced micro-interaction variants
+export const microInteractionVariants = {
+  button: {
+    idle: { scale: 1, y: 0 },
+    hover: {
+      scale: 1.02,
+      y: -1,
+      transition: { duration: durations.fast, ease: easings.easeOut },
+    },
+    tap: {
+      scale: 0.98,
+      y: 0,
+      transition: { duration: durations.fast / 2 },
+    },
+  },
+  card: {
+    idle: {
+      scale: 1,
+      y: 0,
+      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+    },
+    hover: {
+      scale: 1.02,
+      y: -4,
+      boxShadow: '0 8px 25px rgba(0, 0, 0, 0.15)',
+      transition: { duration: durations.normal, ease: easings.easeOut },
+    },
+  },
+  icon: {
+    idle: { rotate: 0, scale: 1 },
+    hover: {
+      rotate: 5,
+      scale: 1.1,
+      transition: { duration: durations.fast, ease: easings.springBouncy },
+    },
+    tap: {
+      rotate: -5,
+      scale: 0.95,
+      transition: { duration: durations.fast / 2 },
+    },
+  },
+  input: {
+    idle: {
+      scale: 1,
+      borderColor: 'rgba(0, 0, 0, 0.1)',
+    },
+    focus: {
+      scale: 1.01,
+      borderColor: 'rgba(59, 130, 246, 0.5)',
+      boxShadow: '0 0 0 2px rgba(59, 130, 246, 0.2)',
+      transition: { duration: durations.fast, ease: easings.easeOut },
+    },
+  },
+} as const;
+
+// Physics-themed animation variants
+export const physicsAnimationVariants = {
+  bounce: {
+    animate: {
+      y: [0, -20, 0],
+      transition: {
+        duration: 0.6,
+        ease: 'easeInOut',
+        repeat: Infinity,
+        repeatDelay: 2,
+      },
+    },
+  },
+  swing: {
+    animate: {
+      rotate: [-5, 5, -5],
+      transition: {
+        duration: 2,
+        ease: 'easeInOut',
+        repeat: Infinity,
+      },
+    },
+  },
+  float: {
+    animate: {
+      y: [0, -10, 0],
+      transition: {
+        duration: 3,
+        ease: 'easeInOut',
+        repeat: Infinity,
+      },
+    },
+  },
+  wobble: {
+    animate: {
+      rotate: [0, 5, -5, 0],
+      transition: {
+        duration: 0.8,
+        ease: 'easeInOut',
+      },
+    },
+  },
+} as const;
+
+// Theme transition variants
+export const themeTransitionVariants: Variants = {
+  light: {
+    backgroundColor: '#ffffff',
+    color: '#000000',
+    transition: { duration: durations.normal, ease: easings.easeInOut },
+  },
+  dark: {
+    backgroundColor: '#0a0a0a',
+    color: '#ffffff',
+    transition: { duration: durations.normal, ease: easings.easeInOut },
+  },
+};
+
+// Loading state variants
+export const loadingStateVariants = {
+  skeleton: {
+    animate: {
+      opacity: [0.5, 1, 0.5],
+      transition: {
+        duration: 1.5,
+        repeat: Infinity,
+        ease: 'easeInOut',
+      },
+    },
+  },
+  shimmer: {
+    animate: {
+      backgroundPosition: ['200% 0', '-200% 0'],
+      transition: {
+        duration: 2,
+        repeat: Infinity,
+        ease: 'linear',
+      },
+    },
+  },
+  dots: {
+    animate: (i: number) => ({
+      y: [0, -8, 0],
+      transition: {
+        duration: 0.6,
+        repeat: Infinity,
+        delay: i * 0.1,
+        ease: 'easeInOut',
+      },
+    }),
+  },
+} as const;
+
+// Utility function for creating custom spring animations
+export const createCustomSpring = (
+  stiffness: number = 300,
+  damping: number = 30,
+  mass: number = 1
+): Transition => ({
+  type: 'spring',
+  stiffness,
+  damping,
+  mass,
+});
+
+// Utility function for creating custom timing animations with bezier curves
+export const createCustomTiming = (
+  duration: number = durations.normal,
+  ease: readonly number[] | string = easings.easeOut
+): Transition => ({
+  duration,
+  ease: ease as number[] | string,
+});
+
+// Gesture-based animation variants
+export const gestureVariants = {
+  swipe: {
+    left: {
+      x: -100,
+      opacity: 0,
+      transition: { duration: durations.fast, ease: easings.easeIn },
+    },
+    right: {
+      x: 100,
+      opacity: 0,
+      transition: { duration: durations.fast, ease: easings.easeIn },
+    },
+    up: {
+      y: -100,
+      opacity: 0,
+      transition: { duration: durations.fast, ease: easings.easeIn },
+    },
+    down: {
+      y: 100,
+      opacity: 0,
+      transition: { duration: durations.fast, ease: easings.easeIn },
+    },
+  },
+  pinch: {
+    in: {
+      scale: 0.8,
+      transition: { duration: durations.fast, ease: easings.easeOut },
+    },
+    out: {
+      scale: 1.2,
+      transition: { duration: durations.fast, ease: easings.easeOut },
+    },
+  },
+} as const;
