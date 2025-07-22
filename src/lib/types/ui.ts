@@ -112,10 +112,12 @@ export interface ViewportState {
  */
 export enum GestureType {
   TAP = 'tap',
+  DOUBLE_TAP = 'double_tap',
   LONG_PRESS = 'long_press',
   PINCH = 'pinch',
   PAN = 'pan',
   SWIPE = 'swipe',
+  ROTATE = 'rotate',
 }
 
 /**
@@ -127,6 +129,7 @@ export interface GestureData {
   scale?: number;
   velocity?: { x: number; y: number };
   direction?: 'up' | 'down' | 'left' | 'right';
+  rotation?: number;
 }
 
 /**

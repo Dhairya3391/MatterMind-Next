@@ -3,10 +3,16 @@
 import React from 'react';
 import { Box, Layers, Settings, Palette, X, ChevronLeft } from 'lucide-react';
 import { useUIStore } from '@/lib/stores/ui-store';
+import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { SidebarTab } from '@/lib/types/ui';
+import { ObjectForm } from '@/components/physics/ObjectForm';
+import { ObjectsList } from '@/components/physics/ObjectsList';
+import { SimulationControls } from '@/components/physics/SimulationControls';
+import { MaterialService } from '@/lib/services/material-service';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 
 /**
  * Sidebar - Collapsible panel with tab navigation
@@ -124,51 +130,10 @@ export function Sidebar() {
       {/* Content area */}
       <div className="flex-1 overflow-y-auto">
         <div className="p-4">
-          {sidebarTab === 'objects' && (
-            <div className="space-y-4">
-              <Card className="p-4">
-                <h3 className="text-sm font-medium mb-2">Objects List</h3>
-                <p className="text-xs text-muted-foreground">
-                  Physics objects will appear here when created.
-                </p>
-              </Card>
-            </div>
-          )}
-
-          {sidebarTab === 'properties' && (
-            <div className="space-y-4">
-              <Card className="p-4">
-                <h3 className="text-sm font-medium mb-2">Object Properties</h3>
-                <p className="text-xs text-muted-foreground">
-                  Select an object to edit its properties.
-                </p>
-              </Card>
-            </div>
-          )}
-
-          {sidebarTab === 'materials' && (
-            <div className="space-y-4">
-              <Card className="p-4">
-                <h3 className="text-sm font-medium mb-2">Material Presets</h3>
-                <p className="text-xs text-muted-foreground">
-                  Choose from wood, metal, rubber, plastic, and stone materials.
-                </p>
-              </Card>
-            </div>
-          )}
-
-          {sidebarTab === 'settings' && (
-            <div className="space-y-4">
-              <Card className="p-4">
-                <h3 className="text-sm font-medium mb-2">
-                  Application Settings
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Configure theme, physics, and other preferences.
-                </p>
-              </Card>
-            </div>
-          )}
+          {sidebarTab === 'objects' && <SidebarObjectsTab />}
+          {sidebarTab === 'properties' && <SidebarPropertiesTab />}
+          {sidebarTab === 'materials' && <SidebarMaterialsTab />}
+          {sidebarTab === 'settings' && <SidebarSettingsTab />}
         </div>
       </div>
 
@@ -180,6 +145,155 @@ export function Sidebar() {
           aria-label="Resize sidebar"
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * Objects Tab - Shows object creation form and objects list
+ */
+function SidebarObjectsTab() {
+  return (
+    <div className="space-y-4">
+      <ObjectForm />
+      <ObjectsList />
+    </div>
+  );
+}
+
+/**
+ * Properties Tab - Shows selected object properties
+ */
+function SidebarPropertiesTab() {
+  const { selectedObjects, getSelectedObjects } = usePhysicsStore();
+  const selectedObjectsList = getSelectedObjects();
+
+  if (selectedObjects.length === 0) {
+    return (
+      <Card className="p-4">
+        <h3 className="text-sm font-medium mb-2">Object Properties</h3>
+        <p className="text-xs text-muted-foreground">
+          Select an object from the canvas or objects list to edit its
+          properties.
+        </p>
+      </Card>
+    );
+  }
+
+  if (selectedObjects.length === 1) {
+    const object = selectedObjectsList[0];
+    return (
+      <div className="space-y-4">
+        <Card className="p-4">
+          <h3 className="text-sm font-medium mb-2">
+            {object.label || `${object.type} ${object.id.slice(-4)}`}
+          </h3>
+          <div className="space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Type:</span>
+              <span>{object.type}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Material:</span>
+              <span>{object.material}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Size:</span>
+              <span>
+                {Math.round(object.properties.size.width)}×
+                {Math.round(object.properties.size.height)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Position:</span>
+              <span>
+                ({Math.round(object.properties.position.x)},
+                {Math.round(object.properties.position.y)})
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Static:</span>
+              <span>{object.properties.isStatic ? 'Yes' : 'No'}</span>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <Card className="p-4">
+      <h3 className="text-sm font-medium mb-2">Multiple Objects Selected</h3>
+      <p className="text-xs text-muted-foreground">
+        {selectedObjects.length} objects selected. Bulk editing coming soon.
+      </p>
+    </Card>
+  );
+}
+
+/**
+ * Materials Tab - Shows material presets and properties
+ */
+function SidebarMaterialsTab() {
+  const materials = MaterialService.getMaterialNames();
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <h3 className="text-sm font-medium mb-3">Material Presets</h3>
+        <div className="space-y-3">
+          {materials.map((material) => {
+            const props = MaterialService.getMaterialProperties(material.type);
+            return (
+              <div
+                key={material.type}
+                className="p-3 border rounded-lg hover:bg-accent transition-colors"
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div
+                    className="w-4 h-4 rounded-sm"
+                    style={{ backgroundColor: props.color }}
+                  />
+                  <span className="font-medium text-sm">{material.name}</span>
+                </div>
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <div className="flex justify-between">
+                    <span>Density:</span>
+                    <span>{props.density}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Friction:</span>
+                    <span>{props.friction}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Restitution:</span>
+                    <span>{props.restitution}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/**
+ * Settings Tab - Shows application settings and controls
+ */
+function SidebarSettingsTab() {
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <h3 className="text-sm font-medium mb-3">Theme</h3>
+        <ThemeToggle />
+      </Card>
+
+      <Card className="p-4">
+        <h3 className="text-sm font-medium mb-3">Physics Controls</h3>
+        <SimulationControls />
+      </Card>
     </div>
   );
 }

@@ -3,7 +3,14 @@ import localFont from 'next/font/local';
 import { ThemeProvider } from '@/components/common/ThemeProvider';
 import { NotificationSystem } from '@/components/common/NotificationSystem';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { AccessibilityProvider } from '@/components/common/AccessibilityProvider';
+import { applySafeAreaCSSVariables } from '@/lib/utils/safe-area';
 import './globals.css';
+
+// Apply safe area CSS variables
+if (typeof window !== 'undefined') {
+  applySafeAreaCSSVariables();
+}
 
 const geistSans = localFont({
   src: './fonts/GeistVF.woff',
@@ -51,13 +58,15 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange={false}
         >
-          <ErrorBoundary
-            level="page"
-            showDetails={process.env.NODE_ENV === 'development'}
-          >
-            {children}
-          </ErrorBoundary>
-          <NotificationSystem />
+          <AccessibilityProvider>
+            <ErrorBoundary
+              level="page"
+              showDetails={process.env.NODE_ENV === 'development'}
+            >
+              {children}
+            </ErrorBoundary>
+            <NotificationSystem />
+          </AccessibilityProvider>
         </ThemeProvider>
       </body>
     </html>

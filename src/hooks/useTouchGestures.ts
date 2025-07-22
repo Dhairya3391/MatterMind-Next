@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, useEffect } from 'react';
 import { GestureType, type GestureData } from '@/lib/types/ui';
 import type { Position } from '@/lib/types/physics';
+import { haptic } from '@/lib/utils/haptic';
+import { useUIStore } from '@/lib/stores/ui-store';
 
 /**
  * Touch gesture recognition configuration
@@ -13,6 +15,8 @@ interface GestureConfig {
   pinchThreshold: number;
   swipeThreshold: number;
   swipeVelocityThreshold: number;
+  doubleTapDelay: number;
+  doubleTapDistanceThreshold: number;
 }
 
 /**
@@ -30,10 +34,12 @@ interface TouchState {
  */
 interface GestureCallbacks {
   onTap?: (data: GestureData) => void;
+  onDoubleTap?: (data: GestureData) => void;
   onLongPress?: (data: GestureData) => void;
   onPinch?: (data: GestureData) => void;
   onPan?: (data: GestureData) => void;
   onSwipe?: (data: GestureData) => void;
+  onRotate?: (data: GestureData) => void;
 }
 
 /**
@@ -45,11 +51,16 @@ const DEFAULT_CONFIG: GestureConfig = {
   pinchThreshold: 10,
   swipeThreshold: 50,
   swipeVelocityThreshold: 0.5,
+  doubleTapDelay: 300,
+  doubleTapDistanceThreshold: 30,
 };
 
 /**
  * Custom hook for touch gesture recognition
- * Handles multi-touch gestures including tap, long press, pinch, pan, and swipe
+ * Handles multi-touch gestures including tap, double tap, long press, pinch, pan, swipe, and rotate
+ * Optimized for mobile devices with haptic feedback and performance considerations
+ *
+ * Requirements: 9.1, 9.4
  */
 export function useTouchGestures(
   callbacks: GestureCallbacks,
@@ -59,13 +70,31 @@ export function useTouchGestures(
   const touchesRef = useRef<Map<number, TouchState>>(new Map());
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastPinchDistanceRef = useRef<number>(0);
+  const lastPinchAngleRef = useRef<number>(0);
   const [isGestureActive, setIsGestureActive] = useState(false);
+
+  // Track last tap for double tap detection
+  const lastTapRef = useRef<{
+    time: number;
+    position: Position;
+  }>({
+    time: 0,
+    position: { x: 0, y: 0 },
+  });
+
+  // Get reduced animations setting from UI store (currently unused but kept for future use)
+  // const reducedAnimations = useUIStore((state) => state.reducedAnimations);
 
   // Calculate distance between two points
   const getDistance = useCallback((pos1: Position, pos2: Position): number => {
     const dx = pos2.x - pos1.x;
     const dy = pos2.y - pos1.y;
     return Math.sqrt(dx * dx + dy * dy);
+  }, []);
+
+  // Calculate angle between two points (for rotation gesture)
+  const getAngle = useCallback((pos1: Position, pos2: Position): number => {
+    return Math.atan2(pos2.y - pos1.y, pos2.x - pos1.x) * (180 / Math.PI);
   }, []);
 
   // Calculate center point between two touches
@@ -120,22 +149,6 @@ export function useTouchGestures(
     }
   }, []);
 
-  // Trigger haptic feedback if available
-  const triggerHapticFeedback = useCallback(
-    (type: 'light' | 'medium' | 'heavy' = 'light') => {
-      if ('vibrate' in navigator) {
-        // Simple vibration patterns for different feedback types
-        const patterns = {
-          light: [10],
-          medium: [20],
-          heavy: [30],
-        };
-        navigator.vibrate(patterns[type]);
-      }
-    },
-    []
-  );
-
   // Handle touch start
   const handleTouchStart = useCallback(
     (event: React.TouchEvent) => {
@@ -170,7 +183,7 @@ export function useTouchGestures(
 
         longPressTimerRef.current = setTimeout(() => {
           if (callbacks.onLongPress) {
-            triggerHapticFeedback('medium');
+            haptic.medium();
             callbacks.onLongPress({
               type: GestureType.LONG_PRESS,
               position,
@@ -182,13 +195,14 @@ export function useTouchGestures(
         clearLongPressTimer();
       }
 
-      // Handle two touches - initialize pinch
+      // Handle two touches - initialize pinch and rotation
       if (touches.length === 2) {
         const [touch1, touch2] = touches;
         const pos1: Position = { x: touch1.clientX, y: touch1.clientY };
         const pos2: Position = { x: touch2.clientX, y: touch2.clientY };
 
         lastPinchDistanceRef.current = getDistance(pos1, pos2);
+        lastPinchAngleRef.current = getAngle(pos1, pos2);
       }
     },
     [
@@ -196,7 +210,7 @@ export function useTouchGestures(
       gestureConfig.longPressDelay,
       clearLongPressTimer,
       getDistance,
-      triggerHapticFeedback,
+      getAngle,
     ]
   );
 
@@ -249,7 +263,7 @@ export function useTouchGestures(
         }
       }
 
-      // Handle two-touch pinch gesture
+      // Handle two-touch pinch and rotate gestures
       if (touches.length === 2) {
         const [touch1, touch2] = touches;
         const pos1: Position = { x: touch1.clientX, y: touch1.clientY };
@@ -260,22 +274,45 @@ export function useTouchGestures(
           currentDistance - lastPinchDistanceRef.current
         );
 
-        if (distanceDiff > gestureConfig.pinchThreshold) {
-          const scale = currentDistance / lastPinchDistanceRef.current;
-          const centerPoint = getCenterPoint(
-            { ...touchStates[0], currentPosition: pos1 },
-            { ...touchStates[1], currentPosition: pos2 }
-          );
+        const currentAngle = getAngle(pos1, pos2);
+        const angleDiff = Math.abs(currentAngle - lastPinchAngleRef.current);
 
+        const centerPoint = getCenterPoint(
+          { ...touchStates[0], currentPosition: pos1 },
+          { ...touchStates[1], currentPosition: pos2 }
+        );
+
+        // Handle pinch gesture
+        if (distanceDiff > gestureConfig.pinchThreshold) {
           if (callbacks.onPinch) {
+            const scale = currentDistance / lastPinchDistanceRef.current;
+
             callbacks.onPinch({
               type: GestureType.PINCH,
               position: centerPoint,
               scale,
             });
+
+            // Provide subtle haptic feedback for significant pinch changes
+            if (Math.abs(scale - 1) > 0.1) {
+              haptic.light();
+            }
           }
 
           lastPinchDistanceRef.current = currentDistance;
+        }
+
+        // Handle rotation gesture
+        if (angleDiff > 5 && callbacks.onRotate) {
+          const rotation = currentAngle - lastPinchAngleRef.current;
+
+          callbacks.onRotate({
+            type: GestureType.ROTATE,
+            position: centerPoint,
+            rotation,
+          });
+
+          lastPinchAngleRef.current = currentAngle;
         }
       }
     },
@@ -287,6 +324,7 @@ export function useTouchGestures(
       getDistance,
       getVelocity,
       getCenterPoint,
+      getAngle,
     ]
   );
 
@@ -323,12 +361,43 @@ export function useTouchGestures(
           timeDiff < gestureConfig.longPressDelay &&
           remainingTouches.length === 0
         ) {
-          if (callbacks.onTap) {
-            triggerHapticFeedback('light');
+          // Check for double tap
+          const timeSinceLastTap = currentTime - lastTapRef.current.time;
+          const distanceFromLastTap = getDistance(
+            lastTapRef.current.position,
+            endPosition
+          );
+
+          if (
+            timeSinceLastTap < gestureConfig.doubleTapDelay &&
+            distanceFromLastTap < gestureConfig.doubleTapDistanceThreshold &&
+            callbacks.onDoubleTap
+          ) {
+            // Double tap detected
+            haptic.medium();
+            callbacks.onDoubleTap({
+              type: GestureType.DOUBLE_TAP,
+              position: endPosition,
+            });
+
+            // Reset last tap to prevent triple-tap being detected as another double-tap
+            lastTapRef.current = {
+              time: 0,
+              position: { x: 0, y: 0 },
+            };
+          } else if (callbacks.onTap) {
+            // Single tap detected
+            haptic.light();
             callbacks.onTap({
               type: GestureType.TAP,
               position: endPosition,
             });
+
+            // Update last tap for double tap detection
+            lastTapRef.current = {
+              time: currentTime,
+              position: endPosition,
+            };
           }
         }
 
@@ -339,7 +408,7 @@ export function useTouchGestures(
             Math.abs(velocity.y) > gestureConfig.swipeVelocityThreshold)
         ) {
           if (callbacks.onSwipe) {
-            triggerHapticFeedback('light');
+            haptic.light();
             callbacks.onSwipe({
               type: GestureType.SWIPE,
               position: endPosition,
@@ -362,6 +431,7 @@ export function useTouchGestures(
         setIsGestureActive(false);
         touchesRef.current.clear();
         lastPinchDistanceRef.current = 0;
+        lastPinchAngleRef.current = 0;
       }
     },
     [
@@ -370,11 +440,12 @@ export function useTouchGestures(
       gestureConfig.longPressDelay,
       gestureConfig.swipeThreshold,
       gestureConfig.swipeVelocityThreshold,
+      gestureConfig.doubleTapDelay,
+      gestureConfig.doubleTapDistanceThreshold,
       clearLongPressTimer,
       getDistance,
       getVelocity,
       getSwipeDirection,
-      triggerHapticFeedback,
     ]
   );
 
@@ -388,15 +459,53 @@ export function useTouchGestures(
       setIsGestureActive(false);
       touchesRef.current.clear();
       lastPinchDistanceRef.current = 0;
+      lastPinchAngleRef.current = 0;
     },
     [clearLongPressTimer]
   );
+
+  // Effect to detect device capabilities
+  useEffect(() => {
+    // Check if device supports touch events
+    const isTouchDevice =
+      'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+    // Check if device supports haptic feedback (currently unused but kept for future use)
+    // const hasHapticFeedback = haptic.isSupported();
+
+    // Update UI store with device capabilities
+    const { setSafeAreaEnabled } = useUIStore.getState();
+    setSafeAreaEnabled(isTouchDevice);
+
+    // Detect iOS devices for special handling
+    const isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+      !(window as unknown as { MSStream?: unknown }).MSStream;
+
+    // Apply iOS-specific optimizations if needed
+    if (isIOS) {
+      // Prevent elastic scrolling on iOS
+      document.body.style.overscrollBehavior = 'none';
+
+      // Add iOS-specific class for styling
+      document.documentElement.classList.add('ios-device');
+    }
+
+    return () => {
+      // Clean up iOS-specific changes
+      if (isIOS) {
+        document.body.style.overscrollBehavior = '';
+        document.documentElement.classList.remove('ios-device');
+      }
+    };
+  }, []);
 
   // Cleanup function
   const cleanup = useCallback(() => {
     clearLongPressTimer();
     touchesRef.current.clear();
     lastPinchDistanceRef.current = 0;
+    lastPinchAngleRef.current = 0;
     setIsGestureActive(false);
   }, [clearLongPressTimer]);
 

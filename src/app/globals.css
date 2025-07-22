@@ -72,3 +72,99 @@
     @apply bg-background text-foreground;
   }
 }
+/* Accessibility Styles */
+
+/* Focus styles */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Skip to content link */
+.skip-to-content {
+  position: absolute;
+  top: -9999px;
+  left: -9999px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  padding: 1rem;
+  z-index: 9999;
+  border: 2px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.skip-to-content:focus {
+  top: 0.5rem;
+  left: 0.5rem;
+}
+
+/* High contrast mode adjustments */
+@media (prefers-contrast: more) {
+  :root {
+    --ring: 240 100% 50%;
+    --border: 240 100% 50%;
+  }
+
+  .dark {
+    --ring: 60 100% 50%;
+    --border: 60 100% 50%;
+  }
+
+  :focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+
+  /* Increase contrast for text */
+  body {
+    --foreground: 0 0% 0%;
+    --muted-foreground: 0 0% 25%;
+  }
+
+  .dark body {
+    --foreground: 0 0% 100%;
+    --muted-foreground: 0 0% 80%;
+  }
+}
+
+/* Reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Minimum touch target size */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Visually hidden but available to screen readers */
+.visually-hidden:not(:focus):not(:active) {
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

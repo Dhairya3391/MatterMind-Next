@@ -35,6 +35,8 @@ interface UIStoreState {
   // Responsive state
   currentBreakpoint: Breakpoint;
   isMobile: boolean;
+  reducedAnimations: boolean;
+  safeAreaEnabled: boolean;
 
   // Modal state
   isModalOpen: boolean;
@@ -77,6 +79,8 @@ interface UIStoreState {
   // Actions - Responsive management
   setBreakpoint: (breakpoint: Breakpoint) => void;
   setIsMobile: (isMobile: boolean) => void;
+  setReducedAnimations: (reduced: boolean) => void;
+  setSafeAreaEnabled: (enabled: boolean) => void;
 
   // Actions - Modal management
   openModal: (type: string, data?: any) => void;
@@ -132,6 +136,8 @@ export const useUIStore = create<UIStoreState>()(
       systemTheme: 'light',
       currentBreakpoint: 'lg' as Breakpoint,
       isMobile: false,
+      reducedAnimations: false,
+      safeAreaEnabled: true,
       isModalOpen: false,
       modalType: null,
       modalData: null,
@@ -246,6 +252,14 @@ export const useUIStore = create<UIStoreState>()(
 
       setIsMobile: (isMobile) => {
         set({ isMobile }, false, 'setIsMobile');
+      },
+
+      setReducedAnimations: (reduced) => {
+        set({ reducedAnimations: reduced }, false, 'setReducedAnimations');
+      },
+
+      setSafeAreaEnabled: (enabled) => {
+        set({ safeAreaEnabled: enabled }, false, 'setSafeAreaEnabled');
       },
 
       // Modal management

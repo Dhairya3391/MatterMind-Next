@@ -11,3 +11,4 @@ export {
   usePhysicsAnimation,
 } from './useAnimations';
 export { useTouchGestures } from './useTouchGestures';
+export { useBreakpoint } from './useBreakpoint';

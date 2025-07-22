@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import {
   useListNavigation,
   createKeyboardAccessibleProps,
@@ -13,15 +14,15 @@ import {
 function setupMatchMediaMock(matches: boolean) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: jest.fn().mockImplementation((query) => ({
+    value: vi.fn().mockImplementation((query: string) => ({
       matches,
       media: query,
       onchange: null,
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-      dispatchEvent: jest.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
     })),
   });
 }
@@ -105,7 +106,7 @@ describe('Accessibility Utilities', () => {
 
   describe('createKeyboardAccessibleProps', () => {
     it('should create props with correct ARIA attributes', () => {
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       const props = createKeyboardAccessibleProps(
         onClick,
         'Test Button',
@@ -120,24 +121,24 @@ describe('Accessibility Utilities', () => {
     });
 
     it('should call onClick when Enter key is pressed', () => {
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       const props = createKeyboardAccessibleProps(onClick, 'Test Button');
 
       props.onKeyDown({
         key: 'Enter',
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as React.KeyboardEvent);
 
       expect(onClick).toHaveBeenCalled();
     });
 
     it('should call onClick when Space key is pressed', () => {
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       const props = createKeyboardAccessibleProps(onClick, 'Test Button');
 
       props.onKeyDown({
         key: ' ',
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as React.KeyboardEvent);
 
       expect(onClick).toHaveBeenCalled();
@@ -167,7 +168,7 @@ describe('Accessibility Utilities', () => {
 
   describe('createMenuItemProps', () => {
     it('should create props for a menu item', () => {
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       const props = createMenuItemProps(onClick, 'Menu Item', false, true);
 
       expect(props.role).toBe('menuitem');
@@ -180,7 +181,7 @@ describe('Accessibility Utilities', () => {
     });
 
     it('should create props for a disabled menu item', () => {
-      const onClick = jest.fn();
+      const onClick = vi.fn();
       const props = createMenuItemProps(onClick, 'Disabled Item', true);
 
       expect(props['aria-disabled']).toBe(true);
@@ -192,7 +193,7 @@ describe('Accessibility Utilities', () => {
 
   describe('createSliderProps', () => {
     it('should create props for a slider', () => {
-      const onChange = jest.fn();
+      const onChange = vi.fn();
       const props = createSliderProps(50, 0, 100, 1, 'Volume', onChange);
 
       expect(props.role).toBe('slider');
@@ -206,48 +207,48 @@ describe('Accessibility Utilities', () => {
     });
 
     it('should increase value when ArrowRight is pressed', () => {
-      const onChange = jest.fn();
+      const onChange = vi.fn();
       const props = createSliderProps(50, 0, 100, 1, 'Volume', onChange);
 
       props.onKeyDown({
         key: 'ArrowRight',
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as React.KeyboardEvent);
 
       expect(onChange).toHaveBeenCalledWith(51);
     });
 
     it('should decrease value when ArrowLeft is pressed', () => {
-      const onChange = jest.fn();
+      const onChange = vi.fn();
       const props = createSliderProps(50, 0, 100, 1, 'Volume', onChange);
 
       props.onKeyDown({
         key: 'ArrowLeft',
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as React.KeyboardEvent);
 
       expect(onChange).toHaveBeenCalledWith(49);
     });
 
     it('should set value to min when Home is pressed', () => {
-      const onChange = jest.fn();
+      const onChange = vi.fn();
       const props = createSliderProps(50, 0, 100, 1, 'Volume', onChange);
 
       props.onKeyDown({
         key: 'Home',
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as React.KeyboardEvent);
 
       expect(onChange).toHaveBeenCalledWith(0);
     });
 
     it('should set value to max when End is pressed', () => {
-      const onChange = jest.fn();
+      const onChange = vi.fn();
       const props = createSliderProps(50, 0, 100, 1, 'Volume', onChange);
 
       props.onKeyDown({
         key: 'End',
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as React.KeyboardEvent);
 
       expect(onChange).toHaveBeenCalledWith(100);

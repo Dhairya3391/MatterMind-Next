@@ -99,6 +99,7 @@ export class CanvasRenderingService {
   private isRendering = false;
   private frameRateLimit = 60;
   private lastFrameTime = 0;
+  private isMobileOptimized = false;
 
   /**
    * Initialize the canvas rendering service
@@ -273,33 +274,6 @@ export class CanvasRenderingService {
   }
 
   /**
-   * Set viewport position and scale
-   */
-  public setViewport(x: number, y: number, scale: number): Result<void> {
-    try {
-      // Clamp scale to limits
-      const clampedScale = Math.max(
-        this.viewport.minScale,
-        Math.min(this.viewport.maxScale, scale)
-      );
-
-      this.viewport.x = x;
-      this.viewport.y = y;
-      this.viewport.scale = clampedScale;
-
-      return { success: true, data: undefined };
-    } catch (error) {
-      return {
-        success: false,
-        error: this.createError(
-          `Failed to set viewport: ${error}`,
-          'VIEWPORT_UPDATE_FAILED'
-        ),
-      };
-    }
-  }
-
-  /**
    * Pan the viewport by delta amounts
    */
   public panViewport(deltaX: number, deltaY: number): Result<void> {
@@ -417,6 +391,75 @@ export class CanvasRenderingService {
    */
   public setFrameRateLimit(fps: number): void {
     this.frameRateLimit = Math.max(1, Math.min(120, fps));
+  }
+
+  /**
+   * Enable or disable mobile optimizations
+   */
+  public setMobileOptimization(enabled: boolean): void {
+    this.isMobileOptimized = enabled;
+
+    // Apply mobile-specific optimizations
+    if (enabled) {
+      // Reduce frame rate on mobile for better battery life
+      this.setFrameRateLimit(30);
+
+      // Simplify rendering for better performance
+      this.setRenderingOptions({
+        showVelocityVectors: false,
+        showBounds: false,
+        showConstraints: false,
+        wireframe: false,
+        showDebugInfo: false,
+      });
+    } else {
+      // Reset to desktop defaults
+      this.setFrameRateLimit(60);
+    }
+  }
+
+  /**
+   * Check if mobile optimization is enabled
+   */
+  public isMobileOptimizationEnabled(): boolean {
+    return this.isMobileOptimized;
+  }
+
+  /**
+   * Set viewport configuration directly
+   */
+  public setViewport(config: Partial<ViewportConfig>): Result<void> {
+    try {
+      // Apply valid properties from config
+      if (config.x !== undefined) this.viewport.x = config.x;
+      if (config.y !== undefined) this.viewport.y = config.y;
+      if (config.width !== undefined) this.viewport.width = config.width;
+      if (config.height !== undefined) this.viewport.height = config.height;
+
+      // Clamp scale to limits
+      if (config.scale !== undefined) {
+        this.viewport.scale = Math.max(
+          this.viewport.minScale,
+          Math.min(this.viewport.maxScale, config.scale)
+        );
+      }
+
+      // Update scale limits if provided
+      if (config.minScale !== undefined)
+        this.viewport.minScale = config.minScale;
+      if (config.maxScale !== undefined)
+        this.viewport.maxScale = config.maxScale;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to set viewport: ${error}`,
+          'VIEWPORT_UPDATE_FAILED'
+        ),
+      };
+    }
   }
 
   /**

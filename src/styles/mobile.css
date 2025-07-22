@@ -1,0 +1,214 @@
+/**
+ * Mobile-specific styles for MatterMind
+ * Contains responsive breakpoints and mobile-first design patterns
+ * 
+ * Requirements: 9.2
+ */
+
+/* Base mobile styles */
+:root {
+  --touch-target-size: 44px; /* Minimum touch target size for accessibility */
+  --bottom-safe-area: env(safe-area-inset-bottom, 0px);
+  --top-safe-area: env(safe-area-inset-top, 0px);
+  --left-safe-area: env(safe-area-inset-left, 0px);
+  --right-safe-area: env(safe-area-inset-right, 0px);
+}
+
+/* Safe area utilities */
+.pt-safe {
+  padding-top: var(--top-safe-area);
+}
+
+.pr-safe {
+  padding-right: var(--right-safe-area);
+}
+
+.pb-safe {
+  padding-bottom: var(--bottom-safe-area);
+}
+
+.pl-safe {
+  padding-left: var(--left-safe-area);
+}
+
+.mt-safe {
+  margin-top: var(--top-safe-area);
+}
+
+.mr-safe {
+  margin-right: var(--right-safe-area);
+}
+
+.mb-safe {
+  margin-bottom: var(--bottom-safe-area);
+}
+
+.ml-safe {
+  margin-left: var(--left-safe-area);
+}
+
+/* iOS-specific styles */
+.ios-device {
+  /* Prevent elastic scrolling */
+  overscroll-behavior: none;
+
+  /* Fix for iOS input focus issues */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Mobile-first responsive design */
+@media (max-width: 640px) {
+  /* Small mobile devices */
+  .mobile-hidden {
+    display: none !important;
+  }
+
+  .mobile-only {
+    display: block;
+  }
+
+  /* Increase touch targets for small screens */
+  button,
+  [role='button'],
+  .interactive {
+    min-height: var(--touch-target-size);
+    min-width: var(--touch-target-size);
+  }
+
+  /* Adjust spacing for mobile */
+  .container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  /* Bottom toolbar for mobile */
+  .toolbar-mobile {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding-bottom: var(--bottom-safe-area);
+    background-color: hsl(var(--background));
+    border-top: 1px solid hsl(var(--border));
+    z-index: 50;
+  }
+
+  /* Adjust canvas for mobile */
+  .physics-canvas {
+    touch-action: none; /* Disable browser touch actions */
+  }
+}
+
+@media (min-width: 641px) and (max-width: 768px) {
+  /* Tablet devices */
+  .tablet-hidden {
+    display: none !important;
+  }
+
+  .tablet-only {
+    display: block;
+  }
+}
+
+/* Landscape orientation */
+@media (orientation: landscape) and (max-width: 768px) {
+  .toolbar-mobile {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    padding: 0.5rem;
+  }
+
+  /* Adjust for limited vertical space in landscape */
+  .content-landscape {
+    max-height: calc(100vh - 60px - var(--bottom-safe-area));
+    overflow-y: auto;
+  }
+}
+
+/* Portrait orientation */
+@media (orientation: portrait) and (max-width: 768px) {
+  .toolbar-mobile {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 0.75rem 0.5rem;
+  }
+}
+
+/* Reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  :root {
+    --border-width: 2px;
+  }
+
+  button,
+  [role='button'],
+  .interactive {
+    outline: 2px solid currentColor;
+  }
+}
+
+/* Dark mode adjustments for mobile */
+@media (prefers-color-scheme: dark) {
+  .toolbar-mobile {
+    border-top-color: hsl(var(--border));
+  }
+}
+
+/* Low performance device optimizations */
+.reduced-animations * {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+
+/* Touch feedback styles */
+.touch-feedback {
+  position: relative;
+  overflow: hidden;
+}
+
+.touch-feedback::after {
+  content: '';
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle,
+    currentColor 10%,
+    transparent 10.01%
+  );
+  background-repeat: no-repeat;
+  background-position: 50%;
+  transform: scale(10, 10);
+  opacity: 0;
+  transition:
+    transform 0.4s,
+    opacity 0.5s;
+}
+
+.touch-feedback:active::after {
+  transform: scale(0, 0);
+  opacity: 0.1;
+  transition: 0s;
+}
+
+/* Prevent text selection on touch interfaces */
+.no-select {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

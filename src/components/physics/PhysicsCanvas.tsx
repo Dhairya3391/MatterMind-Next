@@ -1032,7 +1032,11 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         // Viewport controls
         case 'o':
           // Reset viewport to origin
-          const resetResult = canvasRenderingService.setViewport(0, 0, 1);
+          const resetResult = canvasRenderingService.setViewport({
+            x: 0,
+            y: 0,
+            scale: 1,
+          });
           if (resetResult.success) {
             addNotification({
               type: NotificationType.SUCCESS,
