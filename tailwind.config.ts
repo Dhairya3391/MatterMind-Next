@@ -56,11 +56,66 @@ const config: Config = {
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
+      minWidth: {
+        touch: '44px',
+      },
+      minHeight: {
+        touch: '44px',
+      },
+      keyframes: {
+        // Add keyframes for focus indicators
+        focusPulse: {
+          '0%, 100%': { boxShadow: '0 0 0 2px hsl(var(--ring))' },
+          '50%': { boxShadow: '0 0 0 4px hsl(var(--ring))' },
+        },
+      },
+      animation: {
+        focusPulse: 'focusPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+      },
     },
   },
   plugins: [
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('tailwindcss-animate'),
+    // Add accessibility plugin for screen reader utilities
+    function ({
+      addUtilities,
+    }: {
+      addUtilities: (utilities: Record<string, Record<string, string>>) => void;
+    }) {
+      const accessibilityUtilities = {
+        '.sr-only': {
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          padding: '0',
+          margin: '-1px',
+          overflow: 'hidden',
+          clip: 'rect(0, 0, 0, 0)',
+          whiteSpace: 'nowrap',
+          borderWidth: '0',
+        },
+        '.not-sr-only': {
+          position: 'static',
+          width: 'auto',
+          height: 'auto',
+          padding: '0',
+          margin: '0',
+          overflow: 'visible',
+          clip: 'auto',
+          whiteSpace: 'normal',
+        },
+        '.focus-visible': {
+          outline: '2px solid hsl(var(--ring))',
+          outlineOffset: '2px',
+        },
+        '.touch-target': {
+          minWidth: '44px',
+          minHeight: '44px',
+        },
+      };
+      addUtilities(accessibilityUtilities);
+    },
   ],
 };
 export default config;
