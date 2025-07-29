@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CanvasRenderingService } from '../canvas-rendering-service';
 import type { PhysicsObject } from '@/lib/types/physics';
+import type { AppError } from '@/lib/types/common';
 // import { Bodies } from 'matter-js';
 
 // Mock canvas and context
@@ -25,9 +26,9 @@ const mockContext = {
   scale: vi.fn(),
   rotate: vi.fn(),
   setLineDash: vi.fn(),
-  set fillStyle(value: string) {},
-  set strokeStyle(value: string) {},
-  set lineWidth(value: number) {},
+  set fillStyle(_value: string) {},
+  set strokeStyle(_value: string) {},
+  set lineWidth(_value: number) {},
 };
 
 const mockCanvas = {
@@ -47,7 +48,7 @@ global.cancelAnimationFrame = vi.fn();
 // Mock performance.now
 global.performance = {
   now: vi.fn(() => Date.now()),
-} as any;
+} as unknown as Performance;
 
 // Mock window.devicePixelRatio
 Object.defineProperty(window, 'devicePixelRatio', {
@@ -102,7 +103,7 @@ describe('CanvasRenderingService', () => {
       {
         id: 'test-1',
         type: 'rectangle',
-        body: rectBody as any,
+        body: rectBody as unknown as Matter.Body,
         properties: {
           position: { x: 100, y: 100 },
           size: { width: 50, height: 50 },
@@ -118,7 +119,7 @@ describe('CanvasRenderingService', () => {
       {
         id: 'test-2',
         type: 'circle',
-        body: circleBody as any,
+        body: circleBody as unknown as Matter.Body,
         properties: {
           position: { x: 200, y: 200 },
           size: { width: 50, height: 50 },
@@ -151,7 +152,9 @@ describe('CanvasRenderingService', () => {
 
       const result = service.initialize(invalidCanvas);
       expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('CONTEXT_CREATION_FAILED');
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('CONTEXT_CREATION_FAILED');
+      }
     });
   });
 
@@ -161,7 +164,7 @@ describe('CanvasRenderingService', () => {
     });
 
     it('should set viewport correctly', () => {
-      const result = service.setViewport(100, 200, 1.5);
+      const result = service.setViewport({ x: 100, y: 200, scale: 1.5 });
       expect(result.success).toBe(true);
 
       const viewport = service.getViewport();
@@ -171,17 +174,17 @@ describe('CanvasRenderingService', () => {
     });
 
     it('should clamp scale to limits', () => {
-      service.setViewport(0, 0, 10); // Above max scale
+      service.setViewport({ x: 0, y: 0, scale: 10 }); // Above max scale
       let viewport = service.getViewport();
       expect(viewport.scale).toBe(5); // Should be clamped to maxScale
 
-      service.setViewport(0, 0, 0.01); // Below min scale
+      service.setViewport({ x: 0, y: 0, scale: 0.01 }); // Below min scale
       viewport = service.getViewport();
       expect(viewport.scale).toBe(0.1); // Should be clamped to minScale
     });
 
     it('should pan viewport correctly', () => {
-      service.setViewport(0, 0, 1);
+      service.setViewport({ x: 0, y: 0, scale: 1 });
       const result = service.panViewport(50, 100);
       expect(result.success).toBe(true);
 
@@ -191,7 +194,7 @@ describe('CanvasRenderingService', () => {
     });
 
     it('should zoom viewport at specific point', () => {
-      service.setViewport(0, 0, 1);
+      service.setViewport({ x: 0, y: 0, scale: 1 });
       const result = service.zoomViewport(2, 400, 300);
       expect(result.success).toBe(true);
 
@@ -203,7 +206,7 @@ describe('CanvasRenderingService', () => {
   describe('Coordinate Conversion', () => {
     beforeEach(() => {
       service.initialize(mockCanvas);
-      service.setViewport(0, 0, 1);
+      service.setViewport({ x: 0, y: 0, scale: 1 });
     });
 
     it('should convert world coordinates to screen coordinates', () => {
@@ -219,7 +222,7 @@ describe('CanvasRenderingService', () => {
     });
 
     it('should handle coordinate conversion with scaled viewport', () => {
-      service.setViewport(50, 50, 2);
+      service.setViewport({ x: 50, y: 50, scale: 2 });
 
       const screen = service.worldToScreen(100, 100);
       const world = service.screenToWorld(screen.x, screen.y);
@@ -257,7 +260,9 @@ describe('CanvasRenderingService', () => {
       const result = service.startRendering(getObjects);
 
       expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('ALREADY_RENDERING');
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('ALREADY_RENDERING');
+      }
     });
 
     it('should fail rendering without initialized context', () => {
@@ -265,7 +270,9 @@ describe('CanvasRenderingService', () => {
       const result = uninitializedService.renderFrame(mockObjects);
 
       expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('CONTEXT_NOT_INITIALIZED');
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('CONTEXT_NOT_INITIALIZED');
+      }
     });
   });
 
@@ -339,7 +346,9 @@ describe('CanvasRenderingService', () => {
       const result = uninitializedService.resize(800, 600);
 
       expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('CANVAS_NOT_INITIALIZED');
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('CANVAS_NOT_INITIALIZED');
+      }
     });
   });
 
@@ -389,7 +398,7 @@ describe('CanvasRenderingService', () => {
         {
           ...mockObjects[0],
           id: 'far-object',
-          body: farBody as any,
+          body: farBody as unknown as Matter.Body,
         },
       ];
 
@@ -417,12 +426,14 @@ describe('CanvasRenderingService', () => {
 
       const result = service.initialize(errorCanvas);
       expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('INITIALIZATION_FAILED');
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('INITIALIZATION_FAILED');
+      }
     });
 
     it('should handle errors during viewport operations', () => {
       // Test with uninitialized service
-      const result = service.setViewport(0, 0, 1);
+      const result = service.setViewport({ x: 0, y: 0, scale: 1 });
       expect(result.success).toBe(true); // Viewport operations don't require canvas
     });
   });

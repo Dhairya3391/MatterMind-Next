@@ -40,7 +40,7 @@ describe('Error Handling Utilities', () => {
     it('should log errors with proper context', () => {
       // Mock development environment
       const originalEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = 'development';
+      (process.env as any).NODE_ENV = 'development';
 
       const testError = new Error('Test error');
       const errorId = errorLogger.logError(testError, {
@@ -52,7 +52,7 @@ describe('Error Handling Utilities', () => {
       expect(mockConsole.error).toHaveBeenCalled();
 
       // Restore environment
-      process.env.NODE_ENV = originalEnv;
+      (process.env as any).NODE_ENV = originalEnv;
     });
 
     it('should track error statistics', () => {
@@ -168,7 +168,7 @@ describe('Error Handling Utilities', () => {
     it('should measure performance and warn on slow operations', () => {
       // Mock development environment
       const originalEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = 'development';
+      (process.env as any).NODE_ENV = 'development';
 
       const slowFn = () => {
         // Simulate slow operation
@@ -184,7 +184,7 @@ describe('Error Handling Utilities', () => {
       expect(mockConsole.warn).toHaveBeenCalled();
 
       // Restore environment
-      process.env.NODE_ENV = originalEnv;
+      (process.env as any).NODE_ENV = originalEnv;
     });
 
     it('should not warn on fast operations', () => {

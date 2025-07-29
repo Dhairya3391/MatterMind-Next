@@ -55,7 +55,7 @@ describe('SettingsStore', () => {
     it('should return empty string for non-existent shortcut', () => {
       const { getShortcut } = useSettingsStore.getState();
 
-      expect(getShortcut('nonExistent' as any)).toBe('');
+      expect(getShortcut('nonExistent' as never)).toBe('');
     });
   });
 

@@ -428,6 +428,7 @@ export const useSettingsStore = create<SettingsStoreState>()(
           lastUpdated: state.lastUpdated,
         }),
         // Handle migration if needed
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         migrate: (persistedState: any, version: number) => {
           if (version === 0) {
             // Migration from version 0 to 1

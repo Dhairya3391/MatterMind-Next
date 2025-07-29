@@ -21,6 +21,7 @@ const mockWindow = {
   },
   innerWidth: 1024,
   innerHeight: 768,
+  getComputedStyle: vi.fn(),
 };
 
 describe('Mobile Optimization Utilities', () => {
@@ -44,7 +45,7 @@ describe('Mobile Optimization Utilities', () => {
       expect(isHapticFeedbackSupported()).toBe(true);
 
       // Test when vibrate is not supported
-      mockNavigator.vibrate = undefined;
+      delete (mockNavigator as unknown as { vibrate?: unknown }).vibrate;
       expect(isHapticFeedbackSupported()).toBe(false);
     });
 

@@ -320,9 +320,10 @@ describe('ValidationService', () => {
       Object.values(constraints).forEach((constraint) => {
         expect(constraint).toHaveProperty('min');
         expect(constraint).toHaveProperty('max');
-        expect(typeof constraint.min).toBe('number');
-        expect(typeof constraint.max).toBe('number');
-        expect(constraint.min).toBeLessThan(constraint.max);
+        const typedConstraint = constraint as { min: number; max: number };
+        expect(typeof typedConstraint.min).toBe('number');
+        expect(typeof typedConstraint.max).toBe('number');
+        expect(typedConstraint.min).toBeLessThan(typedConstraint.max);
       });
     });
 

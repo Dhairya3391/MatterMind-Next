@@ -8,25 +8,6 @@ import {
   createSliderProps,
 } from '../accessibility';
 
-// Helper function for future tests that need matchMedia mocking
-// This function is intentionally not used in current tests but kept for future use
-/* eslint-disable-next-line @typescript-eslint/no-unused-vars */
-function setupMatchMediaMock(matches: boolean) {
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
-}
-
 describe('Accessibility Utilities', () => {
   describe('useListNavigation', () => {
     const testItems = ['item1', 'item2', 'item3'];

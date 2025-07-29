@@ -1094,7 +1094,7 @@ export class CanvasRenderingService {
     return {
       name: 'CanvasRenderingError',
       message,
-      type: 'canvas_rendering' as any,
+      type: 'canvas_rendering' as const,
       code,
       timestamp: Date.now(),
     };

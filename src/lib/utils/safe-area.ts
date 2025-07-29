@@ -204,7 +204,7 @@ export function hasNotch(): boolean {
 
   // Check for iOS devices with notch
   const isIOS =
-    /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    /iPad|iPhone|iPod/.test(navigator.userAgent) && !('MSStream' in window);
 
   if (!isIOS) return false;
 
@@ -236,8 +236,10 @@ export function applySafeAreaToElement(
   if (!element) return;
 
   sides.forEach((side) => {
-    element.style[
-      `padding${side.charAt(0).toUpperCase() + side.slice(1)}` as any
-    ] = `env(safe-area-inset-${side}, 0px)`;
+    const paddingProperty = `padding${side.charAt(0).toUpperCase() + side.slice(1)}`;
+    element.style.setProperty(
+      paddingProperty,
+      `env(safe-area-inset-${side}, 0px)`
+    );
   });
 }

@@ -44,6 +44,7 @@ import {
   Minus,
   CheckSquare,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 
 interface ObjectsListProps {
@@ -68,7 +69,7 @@ const defaultFilters: FilterState = {
   showDynamic: true,
 };
 
-const objectTypeIcons: Record<ObjectType, React.ComponentType<any>> = {
+const objectTypeIcons: Record<ObjectType, LucideIcon> = {
   rectangle: Square,
   circle: Circle,
   polygon: Hexagon,
@@ -381,7 +382,7 @@ export function ObjectsList({
             <Checkbox
               checked={allSelected}
               ref={(el: HTMLButtonElement | null) => {
-                if (el) (el as any).indeterminate = someSelected;
+                if (el) (el as HTMLInputElement).indeterminate = someSelected;
               }}
               onCheckedChange={handleBulkSelect}
             />

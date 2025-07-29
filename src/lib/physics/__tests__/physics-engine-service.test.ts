@@ -5,12 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { PhysicsEngineService } from '../physics-engine-service';
 import type { ObjectConfig, MaterialType } from '@/lib/types/physics';
-
-// Type for error objects in test assertions
-interface TestError {
-  code: string;
-  message?: string;
-}
+import type { AppError } from '@/lib/types/common';
 
 describe('PhysicsEngineService', () => {
   let service: PhysicsEngineService;
@@ -49,7 +44,7 @@ describe('PhysicsEngineService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect((result.error as TestError).code).toBe('ALREADY_INITIALIZED');
+        expect((result.error as AppError).code).toBe('ALREADY_INITIALIZED');
       }
     });
   });
@@ -128,7 +123,7 @@ describe('PhysicsEngineService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect((result.error as TestError).code).toBe('ENGINE_NOT_INITIALIZED');
+        expect((result.error as AppError).code).toBe('ENGINE_NOT_INITIALIZED');
       }
     });
 
@@ -147,7 +142,7 @@ describe('PhysicsEngineService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect((result.error as TestError).code).toBe('VALIDATION_FAILED');
+        expect((result.error as AppError).code).toBe('VALIDATION_FAILED');
       }
     });
   });
@@ -204,7 +199,7 @@ describe('PhysicsEngineService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect((result.error as TestError).code).toBe('OBJECT_NOT_FOUND');
+        expect((result.error as AppError).code).toBe('OBJECT_NOT_FOUND');
       }
     });
   });
@@ -241,7 +236,7 @@ describe('PhysicsEngineService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect((result.error as TestError).code).toBe('ALREADY_RUNNING');
+        expect((result.error as AppError).code).toBe('ALREADY_RUNNING');
       }
     });
 
@@ -291,7 +286,7 @@ describe('PhysicsEngineService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect((result.error as TestError).code).toBe('ENGINE_NOT_INITIALIZED');
+        expect((result.error as AppError).code).toBe('ENGINE_NOT_INITIALIZED');
       }
     });
   });
@@ -328,7 +323,7 @@ describe('PhysicsEngineService', () => {
       if (engine) {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         // Force an error by setting engine to invalid state
-        (engine as { world: null }).world = null;
+        (engine as unknown as { world: null }).world = null;
       }
 
       expect(() => service.dispose()).not.toThrow();
@@ -406,7 +401,7 @@ describe('PhysicsEngineService', () => {
         const result = service.createObject(config);
         expect(result.success).toBe(false);
         if (!result.success) {
-          expect((result.error as TestError).code).toBe('VALIDATION_FAILED');
+          expect((result.error as AppError).code).toBe('VALIDATION_FAILED');
         }
       });
     });

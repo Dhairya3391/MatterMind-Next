@@ -38,6 +38,44 @@ export function useBreakpoint() {
     (state) => state.setReducedAnimations
   );
 
+  // Detect if device is likely a low-performance device
+  const isLowPerformanceDevice = useCallback(() => {
+    if (typeof window === 'undefined') return false;
+
+    // Check for hardware concurrency (CPU cores)
+    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4) {
+      return true;
+    }
+
+    // Check for device memory API
+    const deviceMemory = (navigator as unknown as { deviceMemory?: number })
+      .deviceMemory;
+    if (deviceMemory && deviceMemory < 4) {
+      return true;
+    }
+
+    // Check for battery API to detect low power mode
+    if ('getBattery' in navigator) {
+      (
+        navigator as unknown as {
+          getBattery(): Promise<{ charging: boolean; level: number }>;
+        }
+      )
+        .getBattery()
+        .then((battery) => {
+          if (battery.charging === false && battery.level < 0.2) {
+            return true;
+          }
+        })
+        .catch(() => {
+          // Ignore errors
+        });
+    }
+
+    // Default to false if we can't determine
+    return false;
+  }, []);
+
   // Determine breakpoint based on window width
   const determineBreakpoint = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -93,45 +131,8 @@ export function useBreakpoint() {
     setIsMobile,
     setToolbarPosition,
     setReducedAnimations,
+    isLowPerformanceDevice,
   ]);
-
-  // Detect if device is likely a low-performance device
-  const isLowPerformanceDevice = useCallback(() => {
-    if (typeof window === 'undefined') return false;
-
-    // Check for hardware concurrency (CPU cores)
-    if (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4) {
-      return true;
-    }
-
-    // Check for device memory API
-    const deviceMemory = (navigator as unknown as { deviceMemory?: number })
-      .deviceMemory;
-    if (deviceMemory && deviceMemory < 4) {
-      return true;
-    }
-
-    // Check for battery API to detect low power mode
-    if ('getBattery' in navigator) {
-      (
-        navigator as unknown as {
-          getBattery(): Promise<{ charging: boolean; level: number }>;
-        }
-      )
-        .getBattery()
-        .then((battery) => {
-          if (battery.charging === false && battery.level < 0.2) {
-            return true;
-          }
-        })
-        .catch(() => {
-          // Ignore errors
-        });
-    }
-
-    // Default to false if we can't determine
-    return false;
-  }, []);
 
   // Detect touch capability
   const [hasTouch, setHasTouch] = useState(false);

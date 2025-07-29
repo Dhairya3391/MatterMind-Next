@@ -129,7 +129,7 @@ export const usePhysicsStore = create<PhysicsStoreState>()(
             error: {
               name: 'ObjectCreationError',
               message: errorMessage,
-              type: 'physics_engine' as any,
+              type: 'physics_engine' as const,
               code: 'CREATION_FAILED',
               timestamp: Date.now(),
             },

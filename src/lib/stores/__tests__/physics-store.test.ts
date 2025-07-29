@@ -43,7 +43,7 @@ describe('PhysicsStore', () => {
 
   describe('Engine Management', () => {
     it('should set engine', () => {
-      const mockEngine = { world: { bodies: [] } } as any;
+      const mockEngine = { world: { bodies: [] } } as unknown as Matter.Engine;
       const { setEngine } = usePhysicsStore.getState();
 
       setEngine(mockEngine);
@@ -71,7 +71,7 @@ describe('PhysicsStore', () => {
     const mockObject: PhysicsObject = {
       id: 'test-object-1',
       type: 'rectangle',
-      body: {} as any,
+      body: {} as unknown as Matter.Body,
       properties: {
         position: { x: 100, y: 100 },
         size: { width: 50, height: 50 },
@@ -172,8 +172,8 @@ describe('PhysicsStore', () => {
     const mockObject1: PhysicsObject = {
       id: 'object-1',
       type: 'rectangle',
-      body: {} as any,
-      properties: {} as any,
+      body: {} as unknown as Matter.Body,
+      properties: {} as unknown as PhysicsObject['properties'],
       material: 'wood',
       createdAt: Date.now(),
     };
@@ -181,8 +181,8 @@ describe('PhysicsStore', () => {
     const mockObject2: PhysicsObject = {
       id: 'object-2',
       type: 'circle',
-      body: {} as any,
-      properties: {} as any,
+      body: {} as unknown as Matter.Body,
+      properties: {} as unknown as PhysicsObject['properties'],
       material: 'metal',
       createdAt: Date.now(),
     };
@@ -326,8 +326,8 @@ describe('PhysicsStore', () => {
       const mockObject: PhysicsObject = {
         id: 'test-object',
         type: 'rectangle',
-        body: {} as any,
-        properties: {} as any,
+        body: {} as unknown as Matter.Body,
+        properties: {} as unknown as PhysicsObject['properties'],
         material: 'wood',
         createdAt: Date.now(),
       };

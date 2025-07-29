@@ -83,7 +83,7 @@ interface UIStoreState {
   setSafeAreaEnabled: (enabled: boolean) => void;
 
   // Actions - Modal management
-  openModal: (type: string, data?: any) => void;
+  openModal: (type: string, data?: unknown) => void;
   closeModal: () => void;
 
   // Actions - Viewport management
