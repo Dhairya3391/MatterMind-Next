@@ -62,6 +62,19 @@ const config: Config = {
       minHeight: {
         touch: '44px',
       },
+      spacing: {
+        'safe-top': 'env(safe-area-inset-top)',
+        'safe-bottom': 'env(safe-area-inset-bottom)',
+        'safe-left': 'env(safe-area-inset-left)',
+        'safe-right': 'env(safe-area-inset-right)',
+      },
+      screens: {
+        xs: '475px',
+        touch: { raw: '(hover: none) and (pointer: coarse)' },
+        'no-touch': { raw: '(hover: hover) and (pointer: fine)' },
+        'reduced-motion': { raw: '(prefers-reduced-motion: reduce)' },
+        'high-contrast': { raw: '(prefers-contrast: high)' },
+      },
       keyframes: {
         // Add keyframes for focus indicators
         focusPulse: {
@@ -112,6 +125,20 @@ const config: Config = {
         '.touch-target': {
           minWidth: '44px',
           minHeight: '44px',
+        },
+        '.safe-area-inset': {
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingRight: 'env(safe-area-inset-right)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingLeft: 'env(safe-area-inset-left)',
+        },
+        '.safe-area-inset-x': {
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        },
+        '.safe-area-inset-y': {
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
         },
       };
       addUtilities(accessibilityUtilities);

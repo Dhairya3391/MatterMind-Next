@@ -63,3 +63,16 @@ export {
 } from './AccessibilityProvider';
 export { KeyboardShortcutsHelp } from './KeyboardShortcutsHelp';
 export { SkipToContent } from './SkipToContent';
+export { MobileOptimization } from './MobileOptimization';
+export {
+  MobileOptimizedMotion,
+  MobileOptimizedItem,
+} from './MobileOptimizedMotion';
+export { TouchFeedback } from './TouchFeedback';
+export {
+  GestureRecognizer,
+  SwipeableContainer,
+  PinchZoomContainer,
+} from './GestureRecognizer';
+export { MobileIntegration, useMobileIntegration } from './MobileIntegration';
+export { HapticInitializer } from './HapticInitializer';

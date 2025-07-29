@@ -5,6 +5,8 @@ import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { canvasRenderingService } from '@/lib/services/canvas-rendering-service';
 import { useTouchGestures } from '@/hooks/useTouchGestures';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useMobileOptimization } from '@/lib/utils/mobile-optimization';
 import type { Position, ObjectType, ObjectConfig } from '@/lib/types/physics';
 import { ToolType, NotificationType, type GestureData } from '@/lib/types/ui';
 import { cn } from '@/lib/utils';
@@ -45,6 +47,11 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Mobile optimization hooks
+  const { isMobile, isTablet, hasTouch } = useBreakpoint();
+  const { performanceSettings, shouldReduceAnimations } =
+    useMobileOptimization();
 
   // Mouse interaction state
   const [mouseState, setMouseState] = useState<MouseState>({
@@ -142,29 +149,55 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     }
   }, []);
 
+  // Haptic feedback helper
+  const triggerHapticFeedback = useCallback(
+    (type: 'light' | 'medium' | 'heavy' = 'light') => {
+      if ('vibrate' in navigator) {
+        const patterns = {
+          light: [10],
+          medium: [20],
+          heavy: [30],
+        };
+        navigator.vibrate(patterns[type]);
+      }
+    },
+    []
+  );
+
   // Create object at position
   const createObjectAtPosition = useCallback(
     async (worldPos: Position, objectType: ObjectType) => {
       try {
         setLoadingState('object-creation', 'loading');
 
+        // Adjust object size based on device type
+        const baseSize = isMobile ? 40 : 50; // Smaller objects on mobile for better performance
+        const sizeMultiplier =
+          performanceSettings.renderQuality === 'low' ? 0.8 : 1;
+        const finalSize = baseSize * sizeMultiplier;
+
         const config: ObjectConfig = {
           type: objectType,
           material: 'wood', // Default material - can be made configurable later
           properties: {
             position: worldPos,
-            size: { width: 50, height: 50 }, // Default size - can be made configurable later
+            size: { width: finalSize, height: finalSize },
           },
         };
 
         const result = await createObject(config);
 
         if (result.success) {
+          // Provide haptic feedback for successful creation
+          if (hasTouch) {
+            triggerHapticFeedback('medium');
+          }
+
           addNotification({
             type: NotificationType.SUCCESS,
             title: 'Object Created',
             message: `${objectType} created successfully`,
-            duration: 2000,
+            duration: shouldReduceAnimations ? 1000 : 2000,
           });
           setLoadingState('object-creation', 'success');
         } else {
@@ -188,7 +221,16 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         setLoadingState('object-creation', 'error');
       }
     },
-    [createObject, setLoadingState, addNotification]
+    [
+      createObject,
+      setLoadingState,
+      addNotification,
+      isMobile,
+      performanceSettings.renderQuality,
+      hasTouch,
+      triggerHapticFeedback,
+      shouldReduceAnimations,
+    ]
   );
 
   // Find object at world position
@@ -199,35 +241,22 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         const obj = objects[i];
         const { body } = obj;
 
-        // Simple bounds check - can be enhanced with more precise collision detection
+        // Enhanced bounds check with larger touch targets on mobile
         const bounds = body.bounds;
+        const touchPadding = isMobile ? 10 : 5; // Larger touch targets on mobile
+
         if (
-          worldPos.x >= bounds.min.x &&
-          worldPos.x <= bounds.max.x &&
-          worldPos.y >= bounds.min.y &&
-          worldPos.y <= bounds.max.y
+          worldPos.x >= bounds.min.x - touchPadding &&
+          worldPos.x <= bounds.max.x + touchPadding &&
+          worldPos.y >= bounds.min.y - touchPadding &&
+          worldPos.y <= bounds.max.y + touchPadding
         ) {
           return obj.id;
         }
       }
       return null;
     },
-    [objects]
-  );
-
-  // Haptic feedback helper
-  const triggerHapticFeedback = useCallback(
-    (type: 'light' | 'medium' | 'heavy' = 'light') => {
-      if ('vibrate' in navigator) {
-        const patterns = {
-          light: [10],
-          medium: [20],
-          heavy: [30],
-        };
-        navigator.vibrate(patterns[type]);
-      }
-    },
-    []
+    [objects, isMobile]
   );
 
   // Touch gesture handlers
@@ -256,7 +285,13 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
               Math.pow(data.position.y - touchState.lastTapPosition.y, 2)
           );
 
-          if (timeSinceLastTap < 300 && distanceFromLastTap < 30) {
+          const doubleTapThreshold = isMobile ? 400 : 300; // Longer threshold on mobile
+          const distanceThreshold = isMobile ? 40 : 30; // Larger distance threshold on mobile
+
+          if (
+            timeSinceLastTap < doubleTapThreshold &&
+            distanceFromLastTap < distanceThreshold
+          ) {
             // Double tap - toggle selection
             toggleObjectSelection(objectId);
             triggerHapticFeedback('medium');
@@ -298,6 +333,7 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       touchState.lastTapTime,
       touchState.lastTapPosition,
       triggerHapticFeedback,
+      isMobile,
     ]
   );
 
@@ -355,10 +391,20 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         y: data.position.y - rect.top,
       };
 
-      // Calculate zoom based on pinch scale change
+      // Calculate zoom with mobile-optimized sensitivity
       const scaleChange = data.scale / touchState.lastPinchScale;
       const viewport = canvasRenderingService.getViewport();
-      const newScale = viewport.scale * scaleChange;
+
+      // Mobile-optimized zoom limits and sensitivity
+      const minScale = isMobile ? 0.1 : 0.2;
+      const maxScale = isMobile ? 5 : 10;
+      const sensitivity = isMobile ? 0.8 : 1; // Reduced sensitivity on mobile
+
+      const adjustedScaleChange = 1 + (scaleChange - 1) * sensitivity;
+      const newScale = Math.max(
+        minScale,
+        Math.min(maxScale, viewport.scale * adjustedScaleChange)
+      );
 
       // Apply zoom at pinch center
       const zoomResult = canvasRenderingService.zoomViewport(
@@ -370,8 +416,8 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       if (!zoomResult.success) {
         console.warn('Failed to zoom viewport:', zoomResult.error);
       } else {
-        // Provide subtle haptic feedback for zoom
-        if (Math.abs(scaleChange - 1) > 0.1) {
+        // Provide haptic feedback for significant zoom changes
+        if (Math.abs(adjustedScaleChange - 1) > 0.2 && hasTouch) {
           triggerHapticFeedback('light');
         }
       }
@@ -382,51 +428,58 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
         lastPinchScale: data.scale || 1,
       }));
     },
-    [touchState.lastPinchScale, triggerHapticFeedback]
+    [touchState.lastPinchScale, triggerHapticFeedback, isMobile, hasTouch]
   );
 
   const handlePan = useCallback(
     (data: GestureData) => {
       if (!data.velocity || touchState.isPinching) return;
 
-      // Use velocity for smooth panning
+      // Mobile-optimized pan sensitivity
+      const panSensitivity = isMobile ? 1.2 : 1;
+      const velocityMultiplier = shouldReduceAnimations ? 5 : 10;
+
+      // Use velocity for smooth panning with mobile optimizations
       const panResult = canvasRenderingService.panViewport(
-        -data.velocity.x * 10, // Scale velocity for better feel
-        -data.velocity.y * 10
+        -data.velocity.x * velocityMultiplier * panSensitivity,
+        -data.velocity.y * velocityMultiplier * panSensitivity
       );
 
       if (!panResult.success) {
         console.warn('Failed to pan viewport:', panResult.error);
       }
     },
-    [touchState.isPinching]
+    [touchState.isPinching, isMobile, shouldReduceAnimations]
   );
 
   const handleSwipe = useCallback(
     (data: GestureData) => {
       if (!data.velocity || !data.direction) return;
 
-      // Handle swipe gestures for navigation
-      const swipeThreshold = 0.5;
+      // Mobile-optimized swipe thresholds
+      const swipeThreshold = isMobile ? 0.3 : 0.5;
+      const velocityMultiplier = isMobile ? 40 : 50;
 
       if (
         Math.abs(data.velocity.x) > swipeThreshold ||
         Math.abs(data.velocity.y) > swipeThreshold
       ) {
         // Fast pan based on swipe direction and velocity
-        const panX = data.velocity.x * 50;
-        const panY = data.velocity.y * 50;
+        const panX = data.velocity.x * velocityMultiplier;
+        const panY = data.velocity.y * velocityMultiplier;
 
         const panResult = canvasRenderingService.panViewport(-panX, -panY);
         if (!panResult.success) {
           console.warn('Failed to pan viewport:', panResult.error);
         } else {
           // Provide haptic feedback for successful swipe
-          triggerHapticFeedback('light');
+          if (hasTouch) {
+            triggerHapticFeedback('light');
+          }
         }
       }
     },
-    [triggerHapticFeedback]
+    [triggerHapticFeedback, isMobile, hasTouch]
   );
 
   // Initialize touch gesture handlers
@@ -436,13 +489,22 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     handleTouchEnd,
     handleTouchCancel,
     isGestureActive,
-  } = useTouchGestures({
-    onTap: handleTap,
-    onLongPress: handleLongPress,
-    onPinch: handlePinch,
-    onPan: handlePan,
-    onSwipe: handleSwipe,
-  });
+  } = useTouchGestures(
+    {
+      onTap: handleTap,
+      onLongPress: handleLongPress,
+      onPinch: handlePinch,
+      onPan: handlePan,
+      onSwipe: handleSwipe,
+    },
+    {
+      tapThreshold: isMobile ? 15 : 10,
+      longPressDelay: isMobile ? 600 : 500,
+      doubleTapDelay: isMobile ? 400 : 300,
+      swipeThreshold: isMobile ? 40 : 50,
+      pinchThreshold: isMobile ? 15 : 10,
+    }
+  );
 
   // Handle mouse down events
   const handleMouseDown = useCallback(
@@ -1132,11 +1194,19 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     const width = rect.width;
     const height = rect.height;
 
-    // Update canvas dimensions
-    canvas.width = width;
-    canvas.height = height;
+    // Mobile-optimized canvas sizing
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 2 : 3); // Limit pixel ratio on mobile
+
+    canvas.width = width * pixelRatio;
+    canvas.height = height * pixelRatio;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
+
+    // Update canvas context scaling
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.scale(pixelRatio, pixelRatio);
+    }
 
     // Update rendering service viewport
     const result = canvasRenderingService.resize(width, height);
@@ -1144,7 +1214,7 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       console.error('Failed to resize canvas:', result.error);
       setError(result.error.message);
     }
-  }, []);
+  }, [isMobile]);
 
   // Initialize canvas and rendering service
   useEffect(() => {
@@ -1157,6 +1227,20 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       try {
         setLoadingState('canvas-init', 'loading');
         setError(null);
+
+        // Mobile-specific canvas setup
+        const context = canvas.getContext('2d');
+        if (!context) {
+          throw new Error('Failed to get 2D context');
+        }
+
+        // Apply mobile-specific optimizations
+        if (isMobile || isTablet) {
+          // Optimize for mobile performance
+          context.imageSmoothingEnabled = !shouldReduceAnimations;
+          context.imageSmoothingQuality =
+            performanceSettings.renderQuality === 'high' ? 'high' : 'low';
+        }
 
         // Initialize canvas rendering service
         const result = canvasRenderingService.initialize(canvas);
@@ -1204,7 +1288,15 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     return () => {
       canvasRenderingService.dispose();
     };
-  }, [objects, setLoadingState, handleResize]);
+  }, [
+    objects,
+    setLoadingState,
+    handleResize,
+    isMobile,
+    isTablet,
+    performanceSettings.renderQuality,
+    shouldReduceAnimations,
+  ]);
 
   // Update visual feedback state when selection or hover changes
   useEffect(() => {
@@ -1312,10 +1404,17 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     >
       <canvas
         ref={canvasRef}
-        className="block w-full h-full focus:outline-none focus:ring-2 focus:ring-primary/50"
+        className={cn(
+          'block w-full h-full focus:outline-none focus:ring-2 focus:ring-primary/50',
+          'touch-none select-none', // Prevent default touch behaviors
+          isMobile && 'cursor-none', // Hide cursor on mobile
+          isGestureActive && 'cursor-grabbing'
+        )}
         style={{
           touchAction: 'none', // Prevent default touch behaviors
           userSelect: 'none', // Prevent text selection
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
         }}
         tabIndex={0} // Make canvas focusable for keyboard events
         // Mouse events

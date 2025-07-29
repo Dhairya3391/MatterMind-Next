@@ -282,19 +282,30 @@ export function useTouchGestures(
           { ...touchStates[1], currentPosition: pos2 }
         );
 
-        // Handle pinch gesture
-        if (distanceDiff > gestureConfig.pinchThreshold) {
+        // Handle pinch gesture with improved sensitivity
+        if (
+          distanceDiff > gestureConfig.pinchThreshold &&
+          lastPinchDistanceRef.current > 0
+        ) {
           if (callbacks.onPinch) {
             const scale = currentDistance / lastPinchDistanceRef.current;
+
+            // Smooth out scale changes to prevent jitter
+            const smoothedScale =
+              scale > 1
+                ? Math.min(scale, 1.5) // Limit zoom in speed
+                : Math.max(scale, 0.5); // Limit zoom out speed
 
             callbacks.onPinch({
               type: GestureType.PINCH,
               position: centerPoint,
-              scale,
+              scale: smoothedScale,
+              distance: currentDistance,
+              deltaDistance: currentDistance - lastPinchDistanceRef.current,
             });
 
-            // Provide subtle haptic feedback for significant pinch changes
-            if (Math.abs(scale - 1) > 0.1) {
+            // Provide haptic feedback for significant pinch changes
+            if (Math.abs(smoothedScale - 1) > 0.15) {
               haptic.light();
             }
           }
@@ -302,15 +313,27 @@ export function useTouchGestures(
           lastPinchDistanceRef.current = currentDistance;
         }
 
-        // Handle rotation gesture
-        if (angleDiff > 5 && callbacks.onRotate) {
+        // Handle rotation gesture with improved threshold
+        if (angleDiff > 8 && callbacks.onRotate) {
           const rotation = currentAngle - lastPinchAngleRef.current;
+
+          // Normalize rotation to prevent large jumps
+          let normalizedRotation = rotation;
+          if (Math.abs(rotation) > 180) {
+            normalizedRotation = rotation > 0 ? rotation - 360 : rotation + 360;
+          }
 
           callbacks.onRotate({
             type: GestureType.ROTATE,
             position: centerPoint,
-            rotation,
+            rotation: normalizedRotation,
+            angle: currentAngle,
           });
+
+          // Provide haptic feedback for rotation
+          if (Math.abs(normalizedRotation) > 15) {
+            haptic.light();
+          }
 
           lastPinchAngleRef.current = currentAngle;
         }

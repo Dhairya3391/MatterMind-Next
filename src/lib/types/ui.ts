@@ -130,6 +130,15 @@ export interface GestureData {
   velocity?: { x: number; y: number };
   direction?: 'up' | 'down' | 'left' | 'right';
   rotation?: number;
+  // Enhanced pinch gesture data
+  distance?: number;
+  deltaDistance?: number;
+  angle?: number;
+  // Multi-touch data
+  touches?: Array<{ x: number; y: number; id: number }>;
+  // Gesture timing
+  duration?: number;
+  timestamp?: number;
 }
 
 /**

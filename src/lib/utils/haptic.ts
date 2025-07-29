@@ -29,6 +29,33 @@ const VIBRATION_PATTERNS: Record<HapticIntensity, number[]> = {
 };
 
 /**
+ * Track user interaction state
+ */
+let hasUserInteracted = false;
+
+/**
+ * Initialize haptic feedback system - should be called after first user interaction
+ */
+export function initializeHapticFeedback(): void {
+  if (typeof window === 'undefined') return;
+
+  const handleFirstInteraction = () => {
+    hasUserInteracted = true;
+    // Remove listeners after first interaction
+    window.removeEventListener('touchstart', handleFirstInteraction);
+    window.removeEventListener('click', handleFirstInteraction);
+    window.removeEventListener('keydown', handleFirstInteraction);
+  };
+
+  // Listen for first user interaction
+  window.addEventListener('touchstart', handleFirstInteraction, {
+    passive: true,
+  });
+  window.addEventListener('click', handleFirstInteraction);
+  window.addEventListener('keydown', handleFirstInteraction);
+}
+
+/**
  * Check if haptic feedback is supported
  */
 export function isHapticFeedbackSupported(): boolean {
@@ -62,6 +89,11 @@ export function isIOSHapticSupported(): boolean {
 export function triggerHapticFeedback(
   intensity: HapticIntensity = 'light'
 ): boolean {
+  // Don't trigger haptic feedback before user interaction
+  if (!hasUserInteracted) {
+    return false;
+  }
+
   // Try iOS haptic feedback first if available
   if (isIOSHapticSupported()) {
     try {

@@ -56,6 +56,9 @@ class ErrorLogger {
   }
 
   private setupGlobalErrorHandlers(): void {
+    // Only set up global error handlers on the client side
+    if (typeof window === 'undefined') return;
+
     // Handle unhandled promise rejections
     window.addEventListener('unhandledrejection', (event) => {
       this.logError(new Error(`Unhandled Promise Rejection: ${event.reason}`), {

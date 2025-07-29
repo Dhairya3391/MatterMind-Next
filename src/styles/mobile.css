@@ -73,6 +73,7 @@
   .interactive {
     min-height: var(--touch-target-size);
     min-width: var(--touch-target-size);
+    padding: 0.75rem;
   }
 
   /* Adjust spacing for mobile */
@@ -91,11 +92,99 @@
     background-color: hsl(var(--background));
     border-top: 1px solid hsl(var(--border));
     z-index: 50;
+    backdrop-filter: blur(8px);
   }
 
   /* Adjust canvas for mobile */
   .physics-canvas {
     touch-action: none; /* Disable browser touch actions */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Mobile-specific typography */
+  .text-mobile-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .text-mobile-base {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  /* Mobile-optimized forms */
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* Prevent zoom on iOS */
+    min-height: var(--touch-target-size);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+  }
+
+  /* Mobile-optimized modals */
+  .modal-mobile {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    padding: var(--top-safe-area) 1rem var(--bottom-safe-area) 1rem;
+  }
+
+  /* Enhanced touch feedback */
+  .touch-target {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .touch-target::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    transition:
+      width 0.3s,
+      height 0.3s,
+      opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .touch-target:active::before {
+    width: 100%;
+    height: 100%;
+    opacity: 0.1;
+  }
+
+  /* Gesture indicators */
+  .gesture-indicator {
+    position: absolute;
+    pointer-events: none;
+    z-index: 100;
+    border-radius: 50%;
+    background: hsl(var(--primary) / 0.3);
+    border: 2px solid hsl(var(--primary));
+    animation: gesture-pulse 0.6s ease-out;
+  }
+
+  @keyframes gesture-pulse {
+    0% {
+      transform: scale(0);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 0;
+    }
   }
 }
 
@@ -211,4 +300,135 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Mobile gesture zones */
+.gesture-zone {
+  position: relative;
+  overflow: hidden;
+}
+
+.gesture-zone::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: transparent;
+  z-index: 1;
+}
+
+/* Pull-to-refresh indicator */
+.pull-to-refresh {
+  position: fixed;
+  top: var(--top-safe-area);
+  left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--primary-foreground));
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px hsl(var(--primary) / 0.3);
+  z-index: 1000;
+}
+
+.pull-to-refresh.visible {
+  transform: translateX(-50%) translateY(20px);
+}
+
+.pull-to-refresh.active {
+  transform: translateX(-50%) translateY(20px) scale(1.1);
+  background: hsl(var(--primary));
+  box-shadow: 0 6px 20px hsl(var(--primary) / 0.4);
+}
+
+.pull-to-refresh svg {
+  transition: transform 0.3s ease;
+}
+
+.pull-to-refresh.active svg {
+  transform: rotate(180deg);
+}
+
+/* Pull-to-refresh progress indicator */
+.pull-progress {
+  position: fixed;
+  top: var(--top-safe-area);
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: hsl(var(--muted));
+  z-index: 999;
+}
+
+.pull-progress-bar {
+  height: 100%;
+  background: hsl(var(--primary));
+  transition: width 0.1s ease;
+  border-radius: 0 3px 3px 0;
+}
+
+/* Mobile-optimized scrollbars */
+@media (hover: none) and (pointer: coarse) {
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+}
+
+/* Swipe indicators */
+.swipe-indicator {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 40px;
+  background: hsl(var(--primary) / 0.6);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.swipe-indicator.left {
+  left: 8px;
+}
+
+.swipe-indicator.right {
+  right: 8px;
+}
+
+.swipe-indicator.active {
+  opacity: 1;
+}
+
+/* Mobile-specific focus styles */
+@media (hover: none) and (pointer: coarse) {
+  button:focus,
+  [role='button']:focus,
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 }

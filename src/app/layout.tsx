@@ -4,6 +4,7 @@ import { ThemeProvider } from '@/components/common/ThemeProvider';
 import { NotificationSystem } from '@/components/common/NotificationSystem';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AccessibilityProvider } from '@/components/common/AccessibilityProvider';
+import { HapticInitializer } from '@/components/common/HapticInitializer';
 import { applySafeAreaCSSVariables } from '@/lib/utils/safe-area';
 import './globals.css';
 
@@ -66,6 +67,7 @@ export default function RootLayout({
               {children}
             </ErrorBoundary>
             <NotificationSystem />
+            <HapticInitializer />
           </AccessibilityProvider>
         </ThemeProvider>
       </body>
