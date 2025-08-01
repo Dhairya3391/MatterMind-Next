@@ -106,6 +106,11 @@ export class CanvasRenderingService {
    */
   public initialize(canvas: HTMLCanvasElement): Result<void> {
     try {
+      // Return success if already initialized with the same canvas
+      if (this.canvas === canvas && this.context) {
+        return { success: true, data: undefined };
+      }
+
       this.canvas = canvas;
       this.context = canvas.getContext('2d');
 

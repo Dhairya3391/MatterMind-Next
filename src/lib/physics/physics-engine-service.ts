@@ -54,6 +54,9 @@ const DEFAULT_OBJECT_PROPERTIES: ObjectProperties = {
  * Physics Engine Service Class
  * Manages Matter.js engine lifecycle and physics simulation
  */
+// Global flag to prevent multiple initializations across component remounts
+let globalInitializationFlag = false;
+
 export class PhysicsEngineService {
   private engine: Engine | null = null;
   private runner: Runner | null = null;
@@ -72,15 +75,12 @@ export class PhysicsEngineService {
    */
   public initialize(config: Partial<PhysicsEngineConfig> = {}): Result<void> {
     try {
-      if (this.isInitialized) {
-        return {
-          success: false,
-          error: this.createError(
-            'Engine already initialized',
-            'ALREADY_INITIALIZED'
-          ),
-        };
+      if (this.isInitialized || globalInitializationFlag) {
+        // Return success if already initialized instead of error
+        return { success: true, data: undefined };
       }
+
+      globalInitializationFlag = true;
 
       const engineConfig = { ...DEFAULT_ENGINE_CONFIG, ...config };
 
@@ -423,6 +423,7 @@ export class PhysicsEngineService {
       }
 
       this.isInitialized = false;
+      globalInitializationFlag = false; // Reset global flag
       this.simulationState = {
         isRunning: false,
         isPaused: false,

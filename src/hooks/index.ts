@@ -12,3 +12,6 @@ export {
 } from './useAnimations';
 export { useTouchGestures } from './useTouchGestures';
 export { useBreakpoint } from './useBreakpoint';
+export { useCanvasInteractions } from './useCanvasInteractions';
+export { useKeyboardShortcuts } from './useKeyboardShortcuts';
+export { useObjectCreation } from './useObjectCreation';

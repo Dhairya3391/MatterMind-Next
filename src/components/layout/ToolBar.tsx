@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { usePhysicsStore } from '@/lib/stores/physics-store';
-import { physicsEngineService } from '@/lib/physics/physics-engine-service';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -109,35 +108,11 @@ export function ToolBar() {
     }
   };
 
-  // Initialize physics engine if not already initialized
-  const ensureEngineInitialized = () => {
-    const { engine } = usePhysicsStore.getState();
-    if (!engine) {
-      const result = physicsEngineService.initialize();
-      if (result.success) {
-        usePhysicsStore.getState().setEngine(physicsEngineService.getEngine());
-      }
-    }
-  };
-
   const ToolButton = ({ tool }: { tool: (typeof tools)[0] }) => {
     const Icon = tool.icon;
     const isActive = activeTool === tool.id;
 
     const handleToolClick = () => {
-      // Ensure physics engine is initialized when selecting a creation tool
-      if (
-        [
-          'rectangle',
-          'circle',
-          'triangle',
-          'pentagon',
-          'star',
-          'rope',
-        ].includes(tool.id)
-      ) {
-        ensureEngineInitialized();
-      }
       setActiveTool(tool.id);
     };
 

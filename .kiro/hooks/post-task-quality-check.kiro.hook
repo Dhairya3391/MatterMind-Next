@@ -1,0 +1,26 @@
+{
+  "enabled": true,
+  "name": "Post-Task Quality Check",
+  "description": "Automatically runs lint, type checking, and build validation after any code changes, then formats code before git commit hooks",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "mattermind-nextjs/src/**/*.ts",
+      "mattermind-nextjs/src/**/*.tsx",
+      "mattermind-nextjs/src/**/*.js",
+      "mattermind-nextjs/src/**/*.jsx",
+      "mattermind-nextjs/*.ts",
+      "mattermind-nextjs/*.tsx",
+      "mattermind-nextjs/*.js",
+      "mattermind-nextjs/*.jsx",
+      "mattermind-nextjs/package.json",
+      "mattermind-nextjs/tsconfig.json",
+      "mattermind-nextjs/.eslintrc.json"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Check for any lint errors by running `pnpm lint`, type errors by running `tsc --noEmit`, and build errors by running `pnpm build`. If any errors are found, fix them immediately. Then format all code using `pnpm format` or prettier before any git operations. Ensure the code passes all quality checks before proceeding."
+  }
+}

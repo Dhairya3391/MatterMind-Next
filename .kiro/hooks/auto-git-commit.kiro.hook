@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Auto Git Commit",
+  "description": "Automatically stages and commits all changes to git after every completed task to maintain a clean version control history",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "mattermind-nextjs/**/*"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A task has been completed and files have been modified. Please run 'git add .' to stage all changes, then run 'git commit -m \"Auto-commit: Task completed\"' to commit the changes. Make sure to check git status first to see what files have been modified."
+  }
+}

@@ -1,15 +1,12 @@
 'use client';
 
 import { AppShell } from '@/components/layout';
-import { PhysicsCanvas, PhysicsInitializer } from '@/components/physics';
+import { PhysicsCanvas } from '@/components/physics';
 
 export default function Home() {
   return (
     <AppShell>
-      {/* Initialize physics engine */}
-      <PhysicsInitializer />
-
-      {/* Main physics canvas */}
+      {/* Main physics canvas with integrated initialization */}
       <PhysicsCanvas className="w-full h-full" />
     </AppShell>
   );

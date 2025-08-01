@@ -71,7 +71,7 @@ export function AppShell({ children }: AppShellProps) {
       >
         {/* Sidebar */}
         <AnimatePresence mode="wait">
-          {(isSidebarOpen || !isMobile) && (
+          {isSidebarOpen && (
             <motion.div
               key="sidebar"
               className={cn(
@@ -113,9 +113,6 @@ export function AppShell({ children }: AppShellProps) {
         {/* Main content area */}
         <motion.div
           className="flex flex-col flex-1 min-w-0"
-          animate={{
-            marginLeft: isSidebarOpen && !isMobile ? 0 : 0,
-          }}
           transition={{
             duration: durations.normal,
             ease: easings.easeInOut,
@@ -156,14 +153,23 @@ export function AppShell({ children }: AppShellProps) {
                   'z-30',
                   toolbarPosition === 'floating' &&
                     !isMobile &&
-                    'absolute bottom-4 left-1/2 transform -translate-x-1/2',
+                    'absolute bottom-4',
                   toolbarPosition === 'bottom' || isMobile
                     ? 'border-t border-border bg-card/95 backdrop-blur-sm'
                     : ''
                 )}
+                animate={{
+                  ...(toolbarPosition === 'floating' && !isMobile
+                    ? {
+                        left: isSidebarOpen
+                          ? `calc(50% + ${sidebarWidth / 2}px)`
+                          : '50%',
+                        x: '-50%',
+                      }
+                    : {}),
+                }}
                 variants={toolbarVariants}
                 initial="hidden"
-                animate="visible"
                 exit="hidden"
                 transition={{
                   duration: durations.normal,

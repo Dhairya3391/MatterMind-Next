@@ -20,7 +20,6 @@ import {
 import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { ValidationService } from '@/lib/services/validation-service';
 import { MaterialService } from '@/lib/services/material-service';
-import { physicsEngineService } from '@/lib/physics/physics-engine-service';
 import type {
   ObjectConfig,
   ObjectType,
@@ -190,15 +189,12 @@ export function ObjectForm({
       }
 
       try {
-        // Ensure physics engine is initialized
-        const { engine, setEngine } = usePhysicsStore.getState();
+        // Check if physics engine is initialized
+        const { engine } = usePhysicsStore.getState();
         if (!engine) {
-          const initResult = physicsEngineService.initialize();
-          if (initResult.success) {
-            setEngine(physicsEngineService.getEngine());
-          } else {
-            throw new Error('Failed to initialize physics engine');
-          }
+          throw new Error(
+            'Physics engine not initialized. Please wait for initialization to complete.'
+          );
         }
 
         const result = await createObject(config);
