@@ -8,6 +8,7 @@ import { physicsEngineService } from '@/lib/physics/physics-engine-service';
 import { useTouchGestures } from '@/hooks/useTouchGestures';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCanvasInteractions } from '@/hooks/useCanvasInteractions';
+import { useCanvasResize } from '@/hooks/useCanvasResize';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useObjectCreation } from '@/hooks/useObjectCreation';
 import { useMobileOptimization } from '@/lib/utils/mobile-optimization';
@@ -37,6 +38,20 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
   // Store hooks
   const { engine, objects, selectedObjects } = usePhysicsStore();
   const { setLoadingState, isLoading } = useUIStore();
+
+  // Canvas resize handling
+  const { isInitialized: isResizeInitialized } = useCanvasResize(
+    canvasRef,
+    containerRef,
+    {
+      onResize: (data) => {
+        console.log('Canvas resized:', data);
+        // Additional resize handling can be added here if needed
+      },
+      preserveViewportState: true,
+      enableAdaptiveQuality: true,
+    }
+  );
 
   // Custom hooks for interactions
   const {
@@ -90,15 +105,20 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
 
     initializationStarted.current = true;
 
-    const initializeEngine = async () => {
+    const initializeEngine = () => {
       try {
         setLoadingState('physics-engine', 'loading');
         console.log('Initializing physics engine...');
 
-        const result = await physicsEngineService.initialize();
+        const result = physicsEngineService.initialize();
 
         if (result.success) {
           console.log('Physics engine initialized successfully');
+          // Set the engine in the physics store
+          const engine = physicsEngineService.getEngine();
+          if (engine) {
+            usePhysicsStore.getState().setEngine(engine);
+          }
           setLoadingState('physics-engine', 'success');
           setIsInitialized(true);
         } else {
@@ -140,36 +160,60 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
       return;
     }
 
+    // Wait for resize handler to be initialized
+    if (!isResizeInitialized) {
+      console.log('Resize handler not ready, waiting...');
+      return;
+    }
+
     const initializeCanvas = async () => {
       try {
         setLoadingState('canvas-rendering', 'loading');
         console.log('Initializing canvas rendering...');
 
-        // Set canvas size based on container with mobile optimizations
-        const containerRect = container.getBoundingClientRect();
-        const pixelRatio = isMobile
-          ? Math.min(window.devicePixelRatio, 2)
-          : window.devicePixelRatio;
+        // Initialize rendering service (canvas size is handled by resize handler)
+        const initResult = canvasRenderingService.initialize(canvas);
 
-        canvas.width = containerRect.width * pixelRatio;
-        canvas.height = containerRect.height * pixelRatio;
-        canvas.style.width = `${containerRect.width}px`;
-        canvas.style.height = `${containerRect.height}px`;
-
-        // Initialize rendering service
-        const result = canvasRenderingService.initialize(canvas);
-
-        if (result.success) {
-          console.log('Canvas rendering initialized successfully');
-          setLoadingState('canvas-rendering', 'success');
-          setIsInitialized(true);
-        } else {
-          console.error('Failed to initialize canvas rendering:', result.error);
+        if (!initResult.success) {
+          console.error(
+            'Failed to initialize canvas rendering:',
+            initResult.error
+          );
           setError(
-            result.error?.message || 'Failed to initialize canvas rendering'
+            initResult.error?.message || 'Failed to initialize canvas rendering'
           );
           setLoadingState('canvas-rendering', 'error');
+          return;
         }
+
+        // Configure mobile optimizations
+        if (isMobile) {
+          canvasRenderingService.setMobileOptimization(true);
+        }
+
+        // Start the rendering loop
+        const renderResult = canvasRenderingService.startRendering(
+          () => objects,
+          (metrics) => {
+            // Optional: Handle performance metrics
+            if (metrics.fps < 30 && isMobile) {
+              // Could implement adaptive quality here
+            }
+          }
+        );
+
+        if (!renderResult.success) {
+          console.error('Failed to start rendering loop:', renderResult.error);
+          setError(
+            renderResult.error?.message || 'Failed to start rendering loop'
+          );
+          setLoadingState('canvas-rendering', 'error');
+          return;
+        }
+
+        console.log('Canvas rendering initialized and started successfully');
+        setLoadingState('canvas-rendering', 'success');
+        setIsInitialized(true);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
@@ -186,12 +230,18 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     isMobile,
     performanceSettings.renderQuality,
     isInitialized,
+    isResizeInitialized,
+    objects,
   ]);
 
   // Cleanup on component unmount
   useEffect(() => {
     return () => {
       console.log('Component unmounting, cleaning up...');
+      const stopResult = canvasRenderingService.stopRendering();
+      if (!stopResult.success) {
+        console.warn('Failed to stop rendering:', stopResult.error);
+      }
       canvasRenderingService.dispose();
     };
   }, []);

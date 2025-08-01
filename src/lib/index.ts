@@ -15,6 +15,7 @@ export type {
 } from './services';
 
 export * from './utils';
+export * from './utils/viewport-utils';
 
 // Export types
 export * from './types';

@@ -4,6 +4,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { usePhysicsStore } from '../physics-store';
+import { physicsEngineService } from '@/lib/physics/physics-engine-service';
 import type { PhysicsObject, PhysicsEngineConfig } from '@/lib/types';
 
 // Mock Matter.js
@@ -14,10 +15,27 @@ vi.mock('matter-js', () => ({
   Body: {
     create: vi.fn(),
   },
+  World: {
+    add: vi.fn(),
+    remove: vi.fn(),
+    clear: vi.fn(),
+  },
+  Runner: {
+    create: vi.fn(() => ({})),
+    run: vi.fn(),
+    stop: vi.fn(),
+  },
 }));
 
 describe('PhysicsStore', () => {
   beforeEach(() => {
+    // Reset physics engine service state
+    try {
+      physicsEngineService.stop();
+    } catch {
+      // Ignore errors if not running
+    }
+
     // Reset store state before each test
     usePhysicsStore.setState({
       engine: null,
@@ -289,6 +307,8 @@ describe('PhysicsStore', () => {
 
   describe('Simulation Controls', () => {
     it('should start simulation', () => {
+      // Initialize physics engine first
+      physicsEngineService.initialize();
       const { startSimulation } = usePhysicsStore.getState();
 
       startSimulation();
@@ -299,6 +319,8 @@ describe('PhysicsStore', () => {
     });
 
     it('should pause simulation', () => {
+      // Initialize physics engine first
+      physicsEngineService.initialize();
       const { startSimulation, pauseSimulation } = usePhysicsStore.getState();
 
       startSimulation();
@@ -309,7 +331,93 @@ describe('PhysicsStore', () => {
       expect(state.simulation.isPaused).toBe(true);
     });
 
+    it('should resume simulation', () => {
+      // Initialize physics engine first
+      physicsEngineService.initialize();
+      const { startSimulation, pauseSimulation, resumeSimulation } =
+        usePhysicsStore.getState();
+
+      startSimulation();
+      pauseSimulation();
+      resumeSimulation();
+
+      const state = usePhysicsStore.getState();
+      expect(state.simulation.isRunning).toBe(true);
+      expect(state.simulation.isPaused).toBe(false);
+    });
+
+    it('should not pause when simulation is not running', () => {
+      const { pauseSimulation } = usePhysicsStore.getState();
+      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      pauseSimulation();
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        'Cannot pause simulation that is not running'
+      );
+
+      const state = usePhysicsStore.getState();
+      expect(state.simulation.isRunning).toBe(false);
+      expect(state.simulation.isPaused).toBe(false);
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should not resume when simulation is not running', () => {
+      const { resumeSimulation } = usePhysicsStore.getState();
+      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      resumeSimulation();
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        'Cannot resume simulation that is not running'
+      );
+
+      const state = usePhysicsStore.getState();
+      expect(state.simulation.isRunning).toBe(false);
+      expect(state.simulation.isPaused).toBe(false);
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should not pause when already paused', () => {
+      physicsEngineService.initialize();
+      const { startSimulation, pauseSimulation } = usePhysicsStore.getState();
+      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      startSimulation();
+      pauseSimulation();
+      pauseSimulation(); // Try to pause again
+
+      expect(consoleSpy).toHaveBeenCalledWith('Simulation is already paused');
+
+      const state = usePhysicsStore.getState();
+      expect(state.simulation.isRunning).toBe(true);
+      expect(state.simulation.isPaused).toBe(true);
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should not resume when not paused', () => {
+      physicsEngineService.initialize();
+      const { startSimulation, resumeSimulation } = usePhysicsStore.getState();
+      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      startSimulation();
+      resumeSimulation(); // Try to resume when not paused
+
+      expect(consoleSpy).toHaveBeenCalledWith('Simulation is not paused');
+
+      const state = usePhysicsStore.getState();
+      expect(state.simulation.isRunning).toBe(true);
+      expect(state.simulation.isPaused).toBe(false);
+
+      consoleSpy.mockRestore();
+    });
+
     it('should stop simulation', () => {
+      // Initialize physics engine first
+      physicsEngineService.initialize();
       const { startSimulation, stopSimulation } = usePhysicsStore.getState();
 
       startSimulation();
@@ -333,6 +441,7 @@ describe('PhysicsStore', () => {
       };
 
       usePhysicsStore.getState().addObject(mockObject);
+      physicsEngineService.initialize();
       startSimulation();
       selectObject(mockObject.id);
 

@@ -25,6 +25,7 @@ import type {
 import type { Result, AppError, ErrorType } from '@/lib/types/common';
 import { MaterialService } from '@/lib/services/material-service';
 import { ValidationService } from '@/lib/services/validation-service';
+import { getDefaultObjectPosition } from '@/lib/utils/viewport-utils';
 
 /**
  * Default physics engine configuration
@@ -38,16 +39,22 @@ const DEFAULT_ENGINE_CONFIG: PhysicsEngineConfig = {
 };
 
 /**
- * Default object properties
+ * Get default object properties with viewport-centered position
  */
-const DEFAULT_OBJECT_PROPERTIES: ObjectProperties = {
-  position: { x: 400, y: 200 },
-  size: { width: 50, height: 50 },
-  rotation: 0,
-  density: 1,
-  friction: 0.3,
-  restitution: 0.3,
-  isStatic: false,
+const getDefaultObjectProperties = (
+  size: { width: number; height: number } = { width: 50, height: 50 }
+): ObjectProperties => {
+  const defaultPosition = getDefaultObjectPosition(size);
+
+  return {
+    position: defaultPosition,
+    size,
+    rotation: 0,
+    density: 1,
+    friction: 0.3,
+    restitution: 0.3,
+    isStatic: false,
+  };
 };
 
 /**
@@ -135,8 +142,16 @@ export class PhysicsEngineService {
       const materialProps = MaterialService.getMaterialProperties(
         config.material
       );
+
+      // Get size from config or use defaults
+      const objectSize = {
+        width: config.properties.size?.width || 50,
+        height: config.properties.size?.height || 50,
+      };
+
+      const defaultProperties = getDefaultObjectProperties(objectSize);
       const properties: ObjectProperties = {
-        ...DEFAULT_OBJECT_PROPERTIES,
+        ...defaultProperties,
         ...materialProps,
         ...config.properties,
       };
@@ -295,6 +310,84 @@ export class PhysicsEngineService {
   }
 
   /**
+   * Pause the physics simulation
+   */
+  public pause(): Result<void> {
+    try {
+      if (!this.runner) {
+        return {
+          success: false,
+          error: this.createError(
+            'Runner not initialized',
+            'RUNNER_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      if (!this.simulationState.isRunning) {
+        return {
+          success: false,
+          error: this.createError('Simulation not running', 'NOT_RUNNING'),
+        };
+      }
+
+      if (this.simulationState.isPaused) {
+        return { success: true, data: undefined };
+      }
+
+      Runner.stop(this.runner);
+      this.simulationState.isPaused = true;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to pause simulation: ${error}`,
+          'PAUSE_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
+   * Resume the physics simulation from pause
+   */
+  public resume(): Result<void> {
+    try {
+      if (!this.runner || !this.engine) {
+        return {
+          success: false,
+          error: this.createError(
+            'Runner or engine not initialized',
+            'NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      if (!this.simulationState.isRunning || !this.simulationState.isPaused) {
+        return {
+          success: false,
+          error: this.createError('Simulation not paused', 'NOT_PAUSED'),
+        };
+      }
+
+      Runner.run(this.runner, this.engine);
+      this.simulationState.isPaused = false;
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to resume simulation: ${error}`,
+          'RESUME_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
    * Reset the physics simulation (remove all objects and reset state)
    */
   public reset(): Result<void> {
@@ -311,17 +404,28 @@ export class PhysicsEngineService {
 
       // Stop simulation if running
       if (this.simulationState.isRunning) {
-        this.stop();
+        const stopResult = this.stop();
+        if (!stopResult.success) {
+          return stopResult;
+        }
       }
 
       // Remove all objects
       const objectIds = Array.from(this.objects.keys());
       for (const id of objectIds) {
-        this.removeObject(id);
+        const removeResult = this.removeObject(id);
+        if (!removeResult.success) {
+          console.warn(
+            `Failed to remove object ${id} during reset:`,
+            removeResult.error
+          );
+        }
       }
 
-      // Reset engine timing
-      this.engine.timing.timeScale = 1;
+      // Reset engine timing if available
+      if (this.engine.timing) {
+        this.engine.timing.timeScale = 1;
+      }
 
       return { success: true, data: undefined };
     } catch (error) {
@@ -384,6 +488,20 @@ export class PhysicsEngineService {
    */
   public getSimulationState(): SimulationState {
     return { ...this.simulationState };
+  }
+
+  /**
+   * Check if simulation is currently running
+   */
+  public isRunning(): boolean {
+    return this.simulationState.isRunning;
+  }
+
+  /**
+   * Check if simulation is currently paused
+   */
+  public isPaused(): boolean {
+    return this.simulationState.isPaused;
   }
 
   /**
@@ -553,7 +671,7 @@ export class PhysicsEngineService {
    * Generate unique ID for physics objects
    */
   private generateId(): string {
-    return `physics_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    return `physics_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
   }
 
   /**

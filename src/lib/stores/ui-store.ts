@@ -4,15 +4,8 @@
 
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type {
-  ToolType,
-  SidebarTab,
-  ThemeType,
-  Breakpoint,
-  Notification,
-  ViewportState,
-  LoadingState,
-} from '@/lib/types';
+import { ToolType, SidebarTab, ThemeType, Breakpoint } from '@/lib/types';
+import type { Notification, ViewportState, LoadingState } from '@/lib/types';
 
 interface UIStoreState {
   // Tool state
@@ -125,16 +118,16 @@ export const useUIStore = create<UIStoreState>()(
   devtools(
     (set, get) => ({
       // Initial state
-      activeTool: 'select' as ToolType,
+      activeTool: ToolType.SELECT,
       previousTool: null,
-      sidebarTab: 'objects' as SidebarTab,
+      sidebarTab: SidebarTab.OBJECTS,
       isSidebarOpen: true,
       sidebarWidth: 320,
       isToolbarVisible: true,
       toolbarPosition: 'floating',
-      theme: 'system' as ThemeType,
+      theme: ThemeType.SYSTEM,
       systemTheme: 'light',
-      currentBreakpoint: 'lg' as Breakpoint,
+      currentBreakpoint: Breakpoint.LG,
       isMobile: false,
       reducedAnimations: false,
       safeAreaEnabled: true,
@@ -162,8 +155,7 @@ export const useUIStore = create<UIStoreState>()(
         set(
           (state) => ({
             previousTool: state.activeTool,
-            activeTool:
-              state.activeTool === tool ? ('select' as ToolType) : tool,
+            activeTool: state.activeTool === tool ? ToolType.SELECT : tool,
           }),
           false,
           'toggleTool'
@@ -174,7 +166,7 @@ export const useUIStore = create<UIStoreState>()(
         set(
           (state) => ({
             previousTool: state.activeTool,
-            activeTool: 'select' as ToolType,
+            activeTool: ToolType.SELECT,
           }),
           false,
           'resetToSelectTool'
@@ -235,9 +227,7 @@ export const useUIStore = create<UIStoreState>()(
             const currentTheme = get().getEffectiveTheme();
             return {
               theme:
-                currentTheme === 'light'
-                  ? ('dark' as ThemeType)
-                  : ('light' as ThemeType),
+                currentTheme === 'light' ? ThemeType.DARK : ThemeType.LIGHT,
             };
           },
           false,
@@ -304,7 +294,7 @@ export const useUIStore = create<UIStoreState>()(
 
       // Notification management
       addNotification: (notification) => {
-        const id = `notification-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        const id = `notification-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
         const newNotification: Notification = {
           ...notification,
           id,

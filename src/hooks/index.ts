@@ -13,5 +13,6 @@ export {
 export { useTouchGestures } from './useTouchGestures';
 export { useBreakpoint } from './useBreakpoint';
 export { useCanvasInteractions } from './useCanvasInteractions';
+export { useCanvasResize } from './useCanvasResize';
 export { useKeyboardShortcuts } from './useKeyboardShortcuts';
 export { useObjectCreation } from './useObjectCreation';

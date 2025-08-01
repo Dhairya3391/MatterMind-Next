@@ -45,6 +45,7 @@ export type ErrorType =
   | 'validation'
   | 'physics_engine'
   | 'canvas_rendering'
+  | 'canvas_resize'
   | 'network'
   | 'storage'
   | 'unknown';

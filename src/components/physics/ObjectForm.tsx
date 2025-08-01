@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Button,
@@ -20,6 +20,10 @@ import {
 import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { ValidationService } from '@/lib/services/validation-service';
 import { MaterialService } from '@/lib/services/material-service';
+import {
+  getDefaultObjectPosition,
+  clampPositionToViewport,
+} from '@/lib/utils/viewport-utils';
 import type {
   ObjectConfig,
   ObjectType,
@@ -48,19 +52,24 @@ interface FormData {
   isStatic: boolean;
 }
 
-const defaultFormData: FormData = {
-  type: 'rectangle',
-  material: 'wood',
-  label: '',
-  width: 50,
-  height: 50,
-  x: 400,
-  y: 200,
-  rotation: 0,
-  density: 0.6,
-  friction: 0.4,
-  restitution: 0.3,
-  isStatic: false,
+// Get initial default position from viewport center
+const getInitialFormData = (): FormData => {
+  const defaultPosition = getDefaultObjectPosition({ width: 50, height: 50 });
+
+  return {
+    type: 'rectangle',
+    material: 'wood',
+    label: '',
+    width: 50,
+    height: 50,
+    x: Math.round(defaultPosition.x),
+    y: Math.round(defaultPosition.y),
+    rotation: 0,
+    density: 0.6,
+    friction: 0.4,
+    restitution: 0.3,
+    isStatic: false,
+  };
 };
 
 const objectTypes: Array<{ value: ObjectType; label: string }> = [
@@ -79,7 +88,7 @@ export function ObjectForm({
   className,
 }: ObjectFormProps) {
   const { createObject, loadingState } = usePhysicsStore();
-  const [formData, setFormData] = useState<FormData>(defaultFormData);
+  const [formData, setFormData] = useState<FormData>(getInitialFormData());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPreviewMode, setIsPreviewMode] = useState(false);
 
@@ -92,6 +101,34 @@ export function ObjectForm({
   const constraints = useMemo(() => {
     return ValidationService.getConstraints();
   }, []);
+
+  // Update default position when viewport changes (e.g., after canvas resize)
+  useEffect(() => {
+    const updateDefaultPosition = () => {
+      // Only update if the current position is outside viewport
+      const currentPosition = { x: formData.x, y: formData.y };
+      const objectSize = { width: formData.width, height: formData.height };
+      const clampedPosition = clampPositionToViewport(
+        currentPosition,
+        objectSize
+      );
+
+      // If position needs clamping, update it
+      if (
+        clampedPosition.x !== currentPosition.x ||
+        clampedPosition.y !== currentPosition.y
+      ) {
+        setFormData((prev) => ({
+          ...prev,
+          x: Math.round(clampedPosition.x),
+          y: Math.round(clampedPosition.y),
+        }));
+      }
+    };
+
+    // Update position when form data changes (size changes affect positioning)
+    updateDefaultPosition();
+  }, [formData.width, formData.height, formData.x, formData.y]);
 
   // Real-time validation
   const validateField = useCallback((field: string, value: unknown) => {
@@ -113,7 +150,27 @@ export function ObjectForm({
   // Handle input changes with validation
   const handleInputChange = useCallback(
     (field: keyof FormData, value: unknown) => {
-      setFormData((prev) => ({ ...prev, [field]: value }));
+      setFormData((prev) => {
+        const newData = { ...prev, [field]: value };
+
+        // If position changed, validate it's within viewport bounds
+        if (field === 'x' || field === 'y') {
+          const position = { x: newData.x, y: newData.y };
+          const objectSize = { width: newData.width, height: newData.height };
+          const clampedPosition = clampPositionToViewport(position, objectSize);
+
+          // Update both x and y if clamping occurred
+          if (
+            clampedPosition.x !== position.x ||
+            clampedPosition.y !== position.y
+          ) {
+            newData.x = Math.round(clampedPosition.x);
+            newData.y = Math.round(clampedPosition.y);
+          }
+        }
+
+        return newData;
+      });
 
       // Validate numeric fields
       if (
@@ -200,8 +257,8 @@ export function ObjectForm({
         const result = await createObject(config);
         if (result.success) {
           onSubmit?.(config);
-          // Reset form on successful creation
-          setFormData(defaultFormData);
+          // Reset form on successful creation with new viewport-centered position
+          setFormData(getInitialFormData());
           setErrors({});
         }
       } catch (error) {

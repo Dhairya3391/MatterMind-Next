@@ -253,16 +253,14 @@ describe('CanvasRenderingService', () => {
       expect(stopResult.success).toBe(true);
     });
 
-    it('should not start rendering if already rendering', () => {
+    it('should handle multiple start rendering calls gracefully', () => {
       const getObjects = vi.fn(() => mockObjects);
 
-      service.startRendering(getObjects);
-      const result = service.startRendering(getObjects);
+      const firstResult = service.startRendering(getObjects);
+      const secondResult = service.startRendering(getObjects);
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect((result.error as AppError).code).toBe('ALREADY_RENDERING');
-      }
+      expect(firstResult.success).toBe(true);
+      expect(secondResult.success).toBe(true);
     });
 
     it('should fail rendering without initialized context', () => {

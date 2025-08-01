@@ -52,6 +52,7 @@ interface PhysicsStoreState {
   // Simulation controls
   startSimulation: () => void;
   pauseSimulation: () => void;
+  resumeSimulation: () => void;
   stopSimulation: () => void;
   resetSimulation: () => void;
   setTimeScale: (scale: number) => void;
@@ -64,6 +65,8 @@ interface PhysicsStoreState {
   getObjectById: (id: string) => PhysicsObject | undefined;
   getSelectedObjects: () => PhysicsObject[];
   getObjectsCount: () => number;
+  isSimulationRunning: () => boolean;
+  isSimulationPaused: () => boolean;
 }
 
 const defaultEngineConfig: PhysicsEngineConfig = {
@@ -242,55 +245,156 @@ export const usePhysicsStore = create<PhysicsStoreState>()(
 
       // Simulation controls
       startSimulation: () => {
-        set(
-          (state) => ({
-            simulation: {
-              ...state.simulation,
-              isRunning: true,
-              isPaused: false,
+        const result = physicsEngineService.start();
+        if (result.success) {
+          set(
+            (state) => ({
+              simulation: {
+                ...state.simulation,
+                isRunning: true,
+                isPaused: false,
+              },
+              error: null,
+            }),
+            false,
+            'startSimulation'
+          );
+        } else {
+          console.error('Failed to start physics simulation:', result.error);
+          set(
+            {
+              error: result.error?.message || 'Failed to start simulation',
             },
-          }),
-          false,
-          'startSimulation'
-        );
+            false,
+            'startSimulation-error'
+          );
+        }
       },
 
       pauseSimulation: () => {
-        set(
-          (state) => ({
-            simulation: {
-              ...state.simulation,
-              isPaused: true,
+        const currentState = get();
+        if (!currentState.simulation.isRunning) {
+          console.warn('Cannot pause simulation that is not running');
+          return;
+        }
+
+        if (currentState.simulation.isPaused) {
+          console.warn('Simulation is already paused');
+          return;
+        }
+
+        const result = physicsEngineService.pause();
+        if (result.success) {
+          set(
+            (state) => ({
+              simulation: {
+                ...state.simulation,
+                isPaused: true,
+              },
+              error: null,
+            }),
+            false,
+            'pauseSimulation'
+          );
+        } else {
+          console.error('Failed to pause physics simulation:', result.error);
+          set(
+            {
+              error: result.error?.message || 'Failed to pause simulation',
             },
-          }),
-          false,
-          'pauseSimulation'
-        );
+            false,
+            'pauseSimulation-error'
+          );
+        }
+      },
+
+      resumeSimulation: () => {
+        const currentState = get();
+        if (!currentState.simulation.isRunning) {
+          console.warn('Cannot resume simulation that is not running');
+          return;
+        }
+
+        if (!currentState.simulation.isPaused) {
+          console.warn('Simulation is not paused');
+          return;
+        }
+
+        const result = physicsEngineService.resume();
+        if (result.success) {
+          set(
+            (state) => ({
+              simulation: {
+                ...state.simulation,
+                isPaused: false,
+              },
+              error: null,
+            }),
+            false,
+            'resumeSimulation'
+          );
+        } else {
+          console.error('Failed to resume physics simulation:', result.error);
+          set(
+            {
+              error: result.error?.message || 'Failed to resume simulation',
+            },
+            false,
+            'resumeSimulation-error'
+          );
+        }
       },
 
       stopSimulation: () => {
-        set(
-          (state) => ({
-            simulation: {
-              ...state.simulation,
-              isRunning: false,
-              isPaused: false,
+        const result = physicsEngineService.stop();
+        if (result.success) {
+          set(
+            (state) => ({
+              simulation: {
+                ...state.simulation,
+                isRunning: false,
+                isPaused: false,
+              },
+              error: null,
+            }),
+            false,
+            'stopSimulation'
+          );
+        } else {
+          console.error('Failed to stop physics simulation:', result.error);
+          set(
+            {
+              error: result.error?.message || 'Failed to stop simulation',
             },
-          }),
-          false,
-          'stopSimulation'
-        );
+            false,
+            'stopSimulation-error'
+          );
+        }
       },
 
       resetSimulation: () => {
-        set(
-          {
-            simulation: defaultSimulationState,
-            selectedObjects: [],
-          },
-          false,
-          'resetSimulation'
-        );
+        const result = physicsEngineService.reset();
+        if (result.success) {
+          set(
+            {
+              simulation: defaultSimulationState,
+              selectedObjects: [],
+              objects: [],
+              error: null,
+            },
+            false,
+            'resetSimulation'
+          );
+        } else {
+          console.error('Failed to reset physics simulation:', result.error);
+          set(
+            {
+              error: result.error?.message || 'Failed to reset simulation',
+            },
+            false,
+            'resetSimulation-error'
+          );
+        }
       },
 
       setTimeScale: (scale) => {
@@ -328,6 +432,14 @@ export const usePhysicsStore = create<PhysicsStoreState>()(
 
       getObjectsCount: () => {
         return get().objects.length;
+      },
+
+      isSimulationRunning: () => {
+        return get().simulation.isRunning;
+      },
+
+      isSimulationPaused: () => {
+        return get().simulation.isPaused;
       },
     }),
     {

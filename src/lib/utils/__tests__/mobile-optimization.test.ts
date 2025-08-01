@@ -3,6 +3,7 @@ import {
   haptic,
   isHapticFeedbackSupported,
   isIOSHapticSupported,
+  initializeHapticFeedback,
 } from '../haptic';
 import { getDeviceOrientation, hasNotch } from '../safe-area';
 
@@ -22,6 +23,9 @@ const mockWindow = {
   innerWidth: 1024,
   innerHeight: 768,
   getComputedStyle: vi.fn(),
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  dispatchEvent: vi.fn(),
 };
 
 describe('Mobile Optimization Utilities', () => {
@@ -61,6 +65,22 @@ describe('Mobile Optimization Utilities', () => {
 
     it('should trigger haptic feedback', () => {
       mockNavigator.vibrate = vi.fn();
+
+      // Mock the addEventListener to immediately call the handler
+      let touchHandler: (() => void) | null = null;
+      mockWindow.addEventListener = vi.fn((event, handler) => {
+        if (event === 'touchstart') {
+          touchHandler = handler as () => void;
+        }
+      });
+
+      // Initialize haptic feedback system
+      initializeHapticFeedback();
+
+      // Simulate user interaction by calling the touch handler
+      if (touchHandler) {
+        touchHandler();
+      }
 
       // Test light haptic
       haptic.light();

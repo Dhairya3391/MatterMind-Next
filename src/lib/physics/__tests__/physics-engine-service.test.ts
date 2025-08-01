@@ -38,14 +38,12 @@ describe('PhysicsEngineService', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should fail to initialize twice', () => {
-      service.initialize();
-      const result = service.initialize();
+    it('should handle multiple initialization calls gracefully', () => {
+      const firstResult = service.initialize();
+      const secondResult = service.initialize();
 
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect((result.error as AppError).code).toBe('ALREADY_INITIALIZED');
-      }
+      expect(firstResult.success).toBe(true);
+      expect(secondResult.success).toBe(true);
     });
   });
 
@@ -238,6 +236,59 @@ describe('PhysicsEngineService', () => {
       if (!result.success) {
         expect((result.error as AppError).code).toBe('ALREADY_RUNNING');
       }
+    });
+
+    it('should pause simulation successfully', () => {
+      service.start();
+      const result = service.pause();
+
+      expect(result.success).toBe(true);
+
+      const state = service.getSimulationState();
+      expect(state.isRunning).toBe(true);
+      expect(state.isPaused).toBe(true);
+    });
+
+    it('should resume simulation successfully', () => {
+      service.start();
+      service.pause();
+      const result = service.resume();
+
+      expect(result.success).toBe(true);
+
+      const state = service.getSimulationState();
+      expect(state.isRunning).toBe(true);
+      expect(state.isPaused).toBe(false);
+    });
+
+    it('should fail to pause when not running', () => {
+      const result = service.pause();
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('NOT_RUNNING');
+      }
+    });
+
+    it('should fail to resume when not paused', () => {
+      service.start();
+      const result = service.resume();
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect((result.error as AppError).code).toBe('NOT_PAUSED');
+      }
+    });
+
+    it('should handle pause when already paused', () => {
+      service.start();
+      service.pause();
+      const result = service.pause();
+
+      expect(result.success).toBe(true);
+
+      const state = service.getSimulationState();
+      expect(state.isPaused).toBe(true);
     });
 
     it('should reset simulation successfully', () => {

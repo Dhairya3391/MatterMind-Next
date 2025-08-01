@@ -49,6 +49,7 @@ export function SimulationControls({
     engineConfig,
     startSimulation,
     pauseSimulation,
+    resumeSimulation,
     stopSimulation,
     resetSimulation,
     setTimeScale,
@@ -164,6 +165,10 @@ export function SimulationControls({
     pauseSimulation();
   }, [pauseSimulation]);
 
+  const handleResume = useCallback(() => {
+    resumeSimulation();
+  }, [resumeSimulation]);
+
   const handleStop = useCallback(() => {
     stopSimulation();
   }, [stopSimulation]);
@@ -205,7 +210,7 @@ export function SimulationControls({
             </Button>
           ) : (
             <Button
-              onClick={simulation.isPaused ? handleStart : handlePause}
+              onClick={simulation.isPaused ? handleResume : handlePause}
               variant={simulation.isPaused ? 'default' : 'secondary'}
               className="flex-1 min-w-0"
             >

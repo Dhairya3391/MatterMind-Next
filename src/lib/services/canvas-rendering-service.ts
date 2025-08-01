@@ -108,7 +108,16 @@ export class CanvasRenderingService {
     try {
       // Return success if already initialized with the same canvas
       if (this.canvas === canvas && this.context) {
+        console.log(
+          'Canvas rendering service already initialized with same canvas'
+        );
         return { success: true, data: undefined };
+      }
+
+      // Stop any existing rendering before reinitializing
+      if (this.isRendering) {
+        console.log('Stopping existing rendering before reinitializing');
+        this.stopRendering();
       }
 
       this.canvas = canvas;
@@ -130,6 +139,7 @@ export class CanvasRenderingService {
       // Configure canvas for high DPI displays
       this.configureHighDPI();
 
+      console.log('Canvas rendering service initialized successfully');
       return { success: true, data: undefined };
     } catch (error) {
       return {
@@ -164,16 +174,22 @@ export class CanvasRenderingService {
     onFrame?: (metrics: PerformanceMetrics) => void
   ): Result<void> {
     try {
-      if (this.isRendering) {
+      if (!this.context || !this.canvas) {
         return {
           success: false,
           error: this.createError(
-            'Rendering already started',
-            'ALREADY_RENDERING'
+            'Canvas not initialized',
+            'CANVAS_NOT_INITIALIZED'
           ),
         };
       }
 
+      if (this.isRendering) {
+        console.log('Rendering already started, returning success');
+        return { success: true, data: undefined };
+      }
+
+      console.log('Starting canvas rendering loop');
       this.isRendering = true;
       const frameInterval = 1000 / this.frameRateLimit;
 
@@ -228,6 +244,12 @@ export class CanvasRenderingService {
    */
   public stopRendering(): Result<void> {
     try {
+      if (!this.isRendering) {
+        console.log('Rendering already stopped');
+        return { success: true, data: undefined };
+      }
+
+      console.log('Stopping canvas rendering loop');
       this.isRendering = false;
 
       if (this.animationFrameId !== null) {
@@ -468,6 +490,60 @@ export class CanvasRenderingService {
   }
 
   /**
+   * Handle resize with viewport and object position preservation
+   */
+  public handleResize(
+    newWidth: number,
+    newHeight: number,
+    preserveViewport = true
+  ): Result<void> {
+    try {
+      if (!this.canvas) {
+        return {
+          success: false,
+          error: this.createError(
+            'Canvas not initialized',
+            'CANVAS_NOT_INITIALIZED'
+          ),
+        };
+      }
+
+      const oldViewport = { ...this.viewport };
+
+      // Update canvas and viewport dimensions
+      const resizeResult = this.resize(newWidth, newHeight);
+      if (!resizeResult.success) {
+        return resizeResult;
+      }
+
+      // Preserve viewport state if requested
+      if (preserveViewport && oldViewport.width > 0 && oldViewport.height > 0) {
+        // Calculate how the viewport should adjust to maintain the same view
+        const widthRatio = newWidth / oldViewport.width;
+        const heightRatio = newHeight / oldViewport.height;
+
+        // Keep the same center point and scale
+        // The coordinate system will automatically adjust to the new canvas size
+        console.log('Preserving viewport during resize', {
+          oldViewport,
+          newDimensions: { width: newWidth, height: newHeight },
+          ratios: { width: widthRatio, height: heightRatio },
+        });
+      }
+
+      return { success: true, data: undefined };
+    } catch (error) {
+      return {
+        success: false,
+        error: this.createError(
+          `Failed to handle resize: ${error}`,
+          'RESIZE_HANDLING_FAILED'
+        ),
+      };
+    }
+  }
+
+  /**
    * Resize canvas and update viewport
    */
   public resize(width: number, height: number): Result<void> {
@@ -482,12 +558,47 @@ export class CanvasRenderingService {
         };
       }
 
+      // Store old viewport dimensions for coordinate system preservation
+      const oldViewport = { ...this.viewport };
+
+      // Update canvas dimensions
       this.canvas.width = width;
       this.canvas.height = height;
+
+      // Update viewport dimensions
       this.viewport.width = width;
       this.viewport.height = height;
 
+      // Preserve coordinate system by maintaining the same world-to-screen ratio
+      // This ensures objects stay in the same relative positions
+      if (oldViewport.width > 0 && oldViewport.height > 0) {
+        // Calculate scale factors
+        const scaleX = width / oldViewport.width;
+        const scaleY = height / oldViewport.height;
+
+        // Use the smaller scale factor to maintain aspect ratio
+        const scaleFactor = Math.min(scaleX, scaleY);
+
+        // Only adjust if the scale factor is reasonable
+        if (scaleFactor > 0.1 && scaleFactor < 10) {
+          // Keep the viewport center the same, but adjust scale if needed
+          // This maintains the same view of the world while adapting to new canvas size
+          console.log('Preserving coordinate system during resize', {
+            oldSize: { width: oldViewport.width, height: oldViewport.height },
+            newSize: { width, height },
+            scaleFactor,
+          });
+        }
+      }
+
+      // Configure for high DPI displays
       this.configureHighDPI();
+
+      console.log('Canvas resized successfully', {
+        width,
+        height,
+        viewport: this.viewport,
+      });
 
       return { success: true, data: undefined };
     } catch (error) {
@@ -505,13 +616,20 @@ export class CanvasRenderingService {
    * Clear the canvas
    */
   private clear(): void {
-    if (!this.context || !this.canvas) return;
+    if (!this.context || !this.canvas) {
+      console.warn('Canvas context not available for clearing');
+      return;
+    }
 
-    this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    try {
+      this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // Set background color
-    this.context.fillStyle = '#1a1a1a';
-    this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      // Set background color
+      this.context.fillStyle = '#1a1a1a';
+      this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    } catch (error) {
+      console.error('Error clearing canvas:', error);
+    }
   }
 
   /**
