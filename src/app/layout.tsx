@@ -5,13 +5,8 @@ import { NotificationSystem } from '@/components/common/NotificationSystem';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AccessibilityProvider } from '@/components/common/AccessibilityProvider';
 import { HapticInitializer } from '@/components/common/HapticInitializer';
-import { applySafeAreaCSSVariables } from '@/lib/utils/safe-area';
+import { SafeAreaInitializer } from '@/components/common/SafeAreaInitializer';
 import './globals.css';
-
-// Apply safe area CSS variables
-if (typeof window !== 'undefined') {
-  applySafeAreaCSSVariables();
-}
 
 const geistSans = localFont({
   src: './fonts/GeistVF.woff',
@@ -59,6 +54,8 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange={false}
         >
+          {/* Initialize safe-area CSS variables on the client */}
+          <SafeAreaInitializer />
           <AccessibilityProvider>
             <ErrorBoundary
               level="page"

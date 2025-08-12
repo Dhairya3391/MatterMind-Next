@@ -18,13 +18,13 @@
   - Update canvas dimensions and coordinate system properly
   - _Requirements: 2.1, 2.2, 2.4_
 
-- [ ] 4. Improve Viewport Management
+- [x] 4. Improve Viewport Management
   - Create simple viewport manager for coordinate transformations
   - Add screenToWorld and worldToScreen conversion methods
   - Implement auto-pan to show newly created objects
   - _Requirements: 1.2, 3.1, 3.2, 3.3_
 
-- [ ] 5. Enhance Canvas Rendering
+- [x] 5. Enhance Canvas Rendering
   - Fix coordinate system transformations in canvas-rendering-service.ts
   - Improve viewport culling for better performance
   - Add proper pixel ratio handling for high-DPI displays

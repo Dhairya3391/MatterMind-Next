@@ -20,10 +20,7 @@ import {
 import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { ValidationService } from '@/lib/services/validation-service';
 import { MaterialService } from '@/lib/services/material-service';
-import {
-  getDefaultObjectPosition,
-  clampPositionToViewport,
-} from '@/lib/utils/viewport-utils';
+import { useViewportManager } from '@/hooks/useViewportManager';
 import type {
   ObjectConfig,
   ObjectType,
@@ -53,8 +50,10 @@ interface FormData {
 }
 
 // Get initial default position from viewport center
-const getInitialFormData = (): FormData => {
-  const defaultPosition = getDefaultObjectPosition({ width: 50, height: 50 });
+const getInitialFormData = (
+  getDefaultPosition: () => { x: number; y: number }
+): FormData => {
+  const defaultPosition = getDefaultPosition();
 
   return {
     type: 'rectangle',
@@ -88,7 +87,11 @@ export function ObjectForm({
   className,
 }: ObjectFormProps) {
   const { createObject, loadingState } = usePhysicsStore();
-  const [formData, setFormData] = useState<FormData>(getInitialFormData());
+  const { getDefaultObjectPosition, constrainPositionToViewport } =
+    useViewportManager();
+  const [formData, setFormData] = useState<FormData>(() =>
+    getInitialFormData(getDefaultObjectPosition)
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isPreviewMode, setIsPreviewMode] = useState(false);
 
@@ -108,7 +111,7 @@ export function ObjectForm({
       // Only update if the current position is outside viewport
       const currentPosition = { x: formData.x, y: formData.y };
       const objectSize = { width: formData.width, height: formData.height };
-      const clampedPosition = clampPositionToViewport(
+      const clampedPosition = constrainPositionToViewport(
         currentPosition,
         objectSize
       );
@@ -128,7 +131,13 @@ export function ObjectForm({
 
     // Update position when form data changes (size changes affect positioning)
     updateDefaultPosition();
-  }, [formData.width, formData.height, formData.x, formData.y]);
+  }, [
+    formData.width,
+    formData.height,
+    formData.x,
+    formData.y,
+    constrainPositionToViewport,
+  ]);
 
   // Real-time validation
   const validateField = useCallback((field: string, value: unknown) => {
@@ -157,7 +166,10 @@ export function ObjectForm({
         if (field === 'x' || field === 'y') {
           const position = { x: newData.x, y: newData.y };
           const objectSize = { width: newData.width, height: newData.height };
-          const clampedPosition = clampPositionToViewport(position, objectSize);
+          const clampedPosition = constrainPositionToViewport(
+            position,
+            objectSize
+          );
 
           // Update both x and y if clamping occurred
           if (
@@ -181,7 +193,7 @@ export function ObjectForm({
         validateField(field, value);
       }
     },
-    [validateField]
+    [validateField, constrainPositionToViewport]
   );
 
   // Auto-update material properties when material changes
@@ -258,14 +270,14 @@ export function ObjectForm({
         if (result.success) {
           onSubmit?.(config);
           // Reset form on successful creation with new viewport-centered position
-          setFormData(getInitialFormData());
+          setFormData(getInitialFormData(getDefaultObjectPosition));
           setErrors({});
         }
       } catch (error) {
         console.error('Failed to create object:', error);
       }
     },
-    [createObjectConfig, createObject, onSubmit]
+    [createObjectConfig, createObject, onSubmit, getDefaultObjectPosition]
   );
 
   // Handle preview

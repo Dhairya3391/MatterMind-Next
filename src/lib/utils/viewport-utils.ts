@@ -2,6 +2,7 @@
  * Viewport utility functions for canvas positioning
  */
 
+import { viewportManager } from '@/lib/services/viewport-manager';
 import { canvasRenderingService } from '@/lib/services/canvas-rendering-service';
 import type { Position } from '@/lib/types/physics';
 
@@ -9,34 +10,59 @@ import type { Position } from '@/lib/types/physics';
  * Get the current viewport center in world coordinates
  */
 export function getViewportCenter(): Position {
-  const viewport = canvasRenderingService.getViewport();
-
-  // The viewport center is at the viewport's x,y position
-  // since the viewport coordinates represent the center point
-  return {
-    x: viewport.x,
-    y: viewport.y,
-  };
+  try {
+    type Viewport = {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      scale: number;
+    };
+    const getViewport = (
+      canvasRenderingService as unknown as { getViewport?: () => Viewport }
+    ).getViewport;
+    if (typeof getViewport === 'function') {
+      const vp = getViewport();
+      if (vp) return { x: vp.x, y: vp.y };
+    }
+  } catch {}
+  const state = viewportManager.getViewportState();
+  return { x: state.center.x, y: state.center.y };
 }
 
 /**
  * Get the viewport bounds in world coordinates
  */
 export function getViewportBounds() {
-  const viewport = canvasRenderingService.getViewport();
-
-  const halfWidth = viewport.width / (2 * viewport.scale);
-  const halfHeight = viewport.height / (2 * viewport.scale);
-
-  return {
-    left: viewport.x - halfWidth,
-    right: viewport.x + halfWidth,
-    top: viewport.y - halfHeight,
-    bottom: viewport.y + halfHeight,
-    width: viewport.width / viewport.scale,
-    height: viewport.height / viewport.scale,
-    center: { x: viewport.x, y: viewport.y },
-  };
+  try {
+    type Viewport = {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      scale: number;
+    };
+    const getViewport = (
+      canvasRenderingService as unknown as { getViewport?: () => Viewport }
+    ).getViewport;
+    if (typeof getViewport === 'function') {
+      const vp = getViewport();
+      if (vp) {
+        const halfWidth = vp.width / (2 * vp.scale);
+        const halfHeight = vp.height / (2 * vp.scale);
+        return {
+          left: vp.x - halfWidth,
+          right: vp.x + halfWidth,
+          top: vp.y - halfHeight,
+          bottom: vp.y + halfHeight,
+          width: vp.width / vp.scale,
+          height: vp.height / vp.scale,
+          center: { x: vp.x, y: vp.y },
+        };
+      }
+    }
+  } catch {}
+  return viewportManager.getViewportBounds();
 }
 
 /**

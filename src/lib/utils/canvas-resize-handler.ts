@@ -73,7 +73,7 @@ export class CanvasResizeHandler {
   public initialize(
     canvas: HTMLCanvasElement,
     container: HTMLElement
-  ): Result<void> {
+  ): Result<void, AppError> {
     try {
       if (this.isInitialized) {
         this.dispose();
@@ -177,7 +177,7 @@ export class CanvasResizeHandler {
   /**
    * Force a resize update
    */
-  public forceUpdate(): Result<void> {
+  public forceUpdate(): Result<void, AppError> {
     try {
       if (!this.isInitialized) {
         return {

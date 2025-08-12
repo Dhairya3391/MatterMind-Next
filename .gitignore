@@ -5,20 +5,41 @@
 /.pnp
 .pnp.js
 .yarn/install-state.gz
+pnpm-debug.log*
+*.log
+
+# package managers (keep pnpm lockfile committed)
+package-lock.json
+yarn.lock
 
 # testing
 /coverage
+/.nyc_output
+/.vitest
+**/__snapshots__/
+playwright-report/
+blob-report/
+test-results/
 
 # next.js
 /.next/
 /out/
+.next/cache
+.next/static
 
 # production
 /build
 
 # misc
 .DS_Store
+._*
+Thumbs.db
 *.pem
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.history
+.fleet
 
 # debug
 npm-debug.log*
@@ -27,6 +48,10 @@ yarn-error.log*
 
 # local env files
 .env*.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
 
 # vercel
 .vercel
@@ -34,3 +59,24 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# storybook
+storybook-static
+
+# turbo / nx
+.turbo
+dist/
+
+# macOS
+.AppleDouble
+.LSOverride
+Icon?
+
+# editor swap files
+*.swp
+*.swo
+*.swc
+
+# misc caches
+.cache/
+coverage-final.json

@@ -5,6 +5,7 @@
 
 import type { PhysicsObject, Position } from '@/lib/types/physics';
 import type { Result, AppError } from '@/lib/types/common';
+import { viewportManager } from './viewport-manager';
 
 /**
  * Viewport configuration for canvas rendering
@@ -139,6 +140,9 @@ export class CanvasRenderingService {
       // Configure canvas for high DPI displays
       this.configureHighDPI();
 
+      // Initialize viewport manager
+      viewportManager.initialize(canvas);
+
       console.log('Canvas rendering service initialized successfully');
       return { success: true, data: undefined };
     } catch (error) {
@@ -193,6 +197,19 @@ export class CanvasRenderingService {
       this.isRendering = true;
       const frameInterval = 1000 / this.frameRateLimit;
 
+      // On first start, if objects exist and none are visible, fit viewport to objects
+      try {
+        const initial = getObjects();
+        if (initial && initial.length > 0) {
+          const anyVisible = initial.some((o) => this.isObjectInViewport(o));
+          if (!anyVisible) {
+            this.fitViewportToObjects(initial, 20);
+          }
+        }
+      } catch {
+        // ignore
+      }
+
       const renderLoop = (timestamp: number) => {
         if (!this.isRendering) return;
 
@@ -212,7 +229,7 @@ export class CanvasRenderingService {
 
           // Update performance metrics
           const frameEnd = performance.now();
-          this.updatePerformanceMetrics(timestamp, frameEnd - frameStart);
+          this.updatePerformanceMetrics(frameEnd, frameEnd - frameStart);
 
           // Call frame callback if provided
           if (onFrame) {
@@ -237,6 +254,54 @@ export class CanvasRenderingService {
         ),
       };
     }
+  }
+
+  /**
+   * Adjust viewport center and zoom to fit all objects within view
+   */
+  private fitViewportToObjects(
+    objects: PhysicsObject[],
+    padding: number = 50
+  ): void {
+    if (!objects.length) return;
+
+    // Compute world bounds of all objects
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+
+    for (const obj of objects) {
+      const b = obj.body.bounds;
+      if (!b) continue;
+      minX = Math.min(minX, b.min.x);
+      minY = Math.min(minY, b.min.y);
+      maxX = Math.max(maxX, b.max.x);
+      maxY = Math.max(maxY, b.max.y);
+    }
+
+    if (
+      !isFinite(minX) ||
+      !isFinite(minY) ||
+      !isFinite(maxX) ||
+      !isFinite(maxY)
+    )
+      return;
+
+    const worldWidth = maxX - minX + padding * 2;
+    const worldHeight = maxY - minY + padding * 2;
+    const centerX = minX + (maxX - minX) / 2;
+    const centerY = minY + (maxY - minY) / 2;
+
+    // Set center
+    viewportManager.setViewportCenter({ x: centerX, y: centerY });
+
+    // Determine zoom so that bounds fit into canvas
+    const { canvasSize } = viewportManager.getViewportState();
+    const scaleX = canvasSize.width / worldWidth;
+    const scaleY = canvasSize.height / worldHeight;
+    const zoom = Math.max(0.1, Math.min(5, Math.min(scaleX, scaleY)));
+    viewportManager.setViewportZoom(zoom);
   }
 
   /**
@@ -369,20 +434,18 @@ export class CanvasRenderingService {
    * Convert world coordinates to screen coordinates
    */
   public worldToScreen(worldX: number, worldY: number): Position {
-    return {
-      x: this.worldToScreenX(worldX),
-      y: this.worldToScreenY(worldY),
-    };
+    // Use viewport manager for consistent coordinate transformations
+    const result = viewportManager.worldToScreen({ x: worldX, y: worldY });
+    // viewportManager already returns screen coordinates accounting for DPR
+    return result;
   }
 
   /**
    * Convert screen coordinates to world coordinates
    */
   public screenToWorld(screenX: number, screenY: number): Position {
-    return {
-      x: this.screenToWorldX(screenX),
-      y: this.screenToWorldY(screenY),
-    };
+    // Use viewport manager for consistent coordinate transformations (already handles DPR)
+    return viewportManager.screenToWorld({ x: screenX, y: screenY });
   }
 
   /**
@@ -487,6 +550,54 @@ export class CanvasRenderingService {
         ),
       };
     }
+  }
+
+  /**
+   * Get default position for new objects (viewport center)
+   */
+  public getDefaultObjectPosition(): Position {
+    return viewportManager.getDefaultObjectPosition();
+  }
+
+  /**
+   * Ensure a position is visible by auto-panning if necessary
+   */
+  public ensurePositionVisible(
+    position: Position,
+    animated: boolean = true
+  ): void {
+    viewportManager.ensurePositionVisible(position, animated);
+  }
+
+  /**
+   * Pan viewport to show a specific position
+   */
+  public panToPosition(position: Position, animated: boolean = false): void {
+    viewportManager.panToPosition(position, animated);
+  }
+
+  /**
+   * Check if a position is visible within the current viewport
+   */
+  public isPositionVisible(position: Position, margin: number = 0): boolean {
+    return viewportManager.isPositionVisible(position, margin);
+  }
+
+  /**
+   * Constrain position to viewport bounds
+   */
+  public constrainPositionToViewport(
+    position: Position,
+    objectSize?: { width: number; height: number }
+  ): Position {
+    return viewportManager.constrainPositionToViewport(position, objectSize);
+  }
+
+  /**
+   * Reset viewport to default state
+   */
+  public resetViewport(): void {
+    viewportManager.resetViewport();
   }
 
   /**
@@ -633,7 +744,7 @@ export class CanvasRenderingService {
   }
 
   /**
-   * Render all physics objects with viewport culling
+   * Render all physics objects with improved viewport culling and coordinate transformations
    */
   private renderObjects(objects: PhysicsObject[]): void {
     if (!this.context) return;
@@ -644,20 +755,40 @@ export class CanvasRenderingService {
     // Save context state
     this.context.save();
 
-    // Apply viewport transformation
-    this.context.translate(
-      -this.viewport.x * this.viewport.scale + this.viewport.width / 2,
-      -this.viewport.y * this.viewport.scale + this.viewport.height / 2
-    );
-    this.context.scale(this.viewport.scale, this.viewport.scale);
+    // Get viewport state from viewport manager for consistent transformations
+    const viewportState = viewportManager.getViewportState();
+    const { center, zoom, canvasSize } = viewportState;
 
-    for (const obj of objects) {
+    // Apply viewport transformation using viewport manager's coordinate system
+    this.context.translate(canvasSize.width / 2, canvasSize.height / 2);
+    this.context.scale(zoom, zoom);
+    this.context.translate(-center.x, -center.y);
+
+    // Sort objects by distance from viewport center for better culling
+    const sortedObjects = [...objects].sort((a, b) => {
+      const distA =
+        Math.abs(a.body.position.x - center.x) +
+        Math.abs(a.body.position.y - center.y);
+      const distB =
+        Math.abs(b.body.position.x - center.x) +
+        Math.abs(b.body.position.y - center.y);
+      return distA - distB;
+    });
+
+    // Render objects with improved culling
+    for (const obj of sortedObjects) {
       // Viewport culling - check if object is visible
       if (this.isObjectInViewport(obj)) {
         this.renderObject(obj);
         rendered++;
       } else {
         culled++;
+      }
+
+      // Early exit if we've rendered enough objects for this frame
+      // This helps maintain frame rate on devices with many objects
+      if (this.isMobileOptimized && rendered > 50) {
+        break;
       }
     }
 
@@ -898,68 +1029,76 @@ export class CanvasRenderingService {
   }
 
   /**
-   * Check if object is within viewport (culling)
+   * Check if object is within viewport (improved culling for better performance)
    */
   private isObjectInViewport(obj: PhysicsObject): boolean {
     const { body } = obj;
     const bounds = body.bounds;
 
-    // Calculate viewport bounds in world coordinates
-    const viewportLeft =
-      this.viewport.x - this.viewport.width / (2 * this.viewport.scale);
-    const viewportRight =
-      this.viewport.x + this.viewport.width / (2 * this.viewport.scale);
-    const viewportTop =
-      this.viewport.y - this.viewport.height / (2 * this.viewport.scale);
-    const viewportBottom =
-      this.viewport.y + this.viewport.height / (2 * this.viewport.scale);
+    // Get viewport bounds from viewport manager for consistency
+    const viewportBounds = viewportManager.getViewportBounds();
 
-    // Check if object bounds intersect with viewport
-    return !(
-      bounds.max.x < viewportLeft ||
-      bounds.min.x > viewportRight ||
-      bounds.max.y < viewportTop ||
-      bounds.min.y > viewportBottom
+    // Add a small margin to prevent objects from popping in/out at viewport edges
+    const cullMargin = 50; // pixels in world coordinates
+
+    // Check if object bounds intersect with viewport (with margin)
+    const intersects = !(
+      bounds.max.x < viewportBounds.left - cullMargin ||
+      bounds.min.x > viewportBounds.right + cullMargin ||
+      bounds.max.y < viewportBounds.top - cullMargin ||
+      bounds.min.y > viewportBounds.bottom + cullMargin
     );
+
+    // Additional optimization: skip very small objects when zoomed out
+    if (intersects) {
+      const viewportState = viewportManager.getViewportState();
+      const objectSize = Math.max(
+        bounds.max.x - bounds.min.x,
+        bounds.max.y - bounds.min.y
+      );
+
+      // If object would be smaller than 2 pixels when rendered, skip it
+      const minRenderSize = 2;
+      const renderedSize = objectSize * viewportState.zoom;
+
+      if (renderedSize < minRenderSize) {
+        return false;
+      }
+    }
+
+    return intersects;
   }
 
   /**
-   * Convert world X coordinate to screen X coordinate
+   * Convert world X coordinate to screen X coordinate (improved coordinate system)
    */
   private worldToScreenX(worldX: number): number {
-    return (
-      (worldX - this.viewport.x) * this.viewport.scale + this.viewport.width / 2
-    );
+    const screenPos = viewportManager.worldToScreen({ x: worldX, y: 0 });
+    return screenPos.x;
   }
 
   /**
-   * Convert world Y coordinate to screen Y coordinate
+   * Convert world Y coordinate to screen Y coordinate (improved coordinate system)
    */
   private worldToScreenY(worldY: number): number {
-    return (
-      (worldY - this.viewport.y) * this.viewport.scale +
-      this.viewport.height / 2
-    );
+    const screenPos = viewportManager.worldToScreen({ x: 0, y: worldY });
+    return screenPos.y;
   }
 
   /**
-   * Convert screen X coordinate to world X coordinate
+   * Convert screen X coordinate to world X coordinate (improved coordinate system)
    */
   private screenToWorldX(screenX: number): number {
-    return (
-      (screenX - this.viewport.width / 2) / this.viewport.scale +
-      this.viewport.x
-    );
+    const worldPos = viewportManager.screenToWorld({ x: screenX, y: 0 });
+    return worldPos.x;
   }
 
   /**
-   * Convert screen Y coordinate to world Y coordinate
+   * Convert screen Y coordinate to world Y coordinate (improved coordinate system)
    */
   private screenToWorldY(screenY: number): number {
-    return (
-      (screenY - this.viewport.height / 2) / this.viewport.scale +
-      this.viewport.y
-    );
+    const worldPos = viewportManager.screenToWorld({ x: 0, y: screenY });
+    return worldPos.y;
   }
 
   /**
@@ -970,10 +1109,13 @@ export class CanvasRenderingService {
 
     this.viewport.width = this.canvas.width;
     this.viewport.height = this.canvas.height;
+
+    // Update viewport manager with new canvas size
+    viewportManager.updateCanvasSize();
   }
 
   /**
-   * Configure canvas for high DPI displays
+   * Configure canvas for high DPI displays with proper pixel ratio handling
    */
   private configureHighDPI(): void {
     if (!this.canvas || !this.context) return;
@@ -983,34 +1125,68 @@ export class CanvasRenderingService {
 
     const ratio = devicePixelRatio / backingStoreRatio;
 
-    if (devicePixelRatio !== backingStoreRatio) {
-      const oldWidth = this.canvas.width;
-      const oldHeight = this.canvas.height;
+    // Determine logical canvas size (prefer backing size to respect explicit resize)
+    const logicalWidth =
+      (this.canvas.width ? this.canvas.width / ratio : 0) ||
+      this.canvas.clientWidth ||
+      parseInt(this.canvas.style.width) ||
+      800;
+    const logicalHeight =
+      (this.canvas.height ? this.canvas.height / ratio : 0) ||
+      this.canvas.clientHeight ||
+      parseInt(this.canvas.style.height) ||
+      600;
 
-      this.canvas.width = oldWidth * ratio;
-      this.canvas.height = oldHeight * ratio;
+    // Set the actual canvas size in memory (scaled up for high DPI)
+    this.canvas.width = logicalWidth * ratio;
+    this.canvas.height = logicalHeight * ratio;
 
-      this.canvas.style.width = oldWidth + 'px';
-      this.canvas.style.height = oldHeight + 'px';
+    // Scale the canvas back down using CSS
+    this.canvas.style.width = logicalWidth + 'px';
+    this.canvas.style.height = logicalHeight + 'px';
 
+    // Enable smoothing for better visuals (guarded for test mocks)
+    if ('imageSmoothingEnabled' in this.context) {
+      this.context.imageSmoothingEnabled = true;
+    }
+    try {
+      (
+        this.context as unknown as { imageSmoothingQuality?: string }
+      ).imageSmoothingQuality = 'high';
+    } catch {}
+
+    // Reset transform then apply scale to avoid compounding
+    if (typeof this.context.setTransform === 'function') {
+      this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    } else {
+      // Fallback for test mocks
       this.context.scale(ratio, ratio);
     }
+
+    // Update viewport dimensions to match logical size
+    this.viewport.width = logicalWidth;
+    this.viewport.height = logicalHeight;
+
+    console.log('High DPI configured:', {
+      devicePixelRatio,
+      ratio,
+      logicalSize: { width: logicalWidth, height: logicalHeight },
+      actualSize: { width: this.canvas.width, height: this.canvas.height },
+    });
   }
 
   /**
    * Update performance metrics
    */
   private updatePerformanceMetrics(timestamp: number, frameTime: number): void {
+    // frameTime is the duration of the last frame in ms
     this.performanceMetrics.frameTime = frameTime;
+    const currentFps =
+      frameTime > 0 ? 1000 / frameTime : this.performanceMetrics.fps || 0;
+    this.performanceMetrics.fps = this.performanceMetrics.fps
+      ? this.performanceMetrics.fps * 0.9 + currentFps * 0.1
+      : currentFps;
     this.performanceMetrics.lastFrameTimestamp = timestamp;
-
-    // Calculate FPS (smoothed over multiple frames)
-    const deltaTime = timestamp - this.performanceMetrics.lastFrameTimestamp;
-    if (deltaTime > 0) {
-      const currentFps = 1000 / deltaTime;
-      this.performanceMetrics.fps =
-        this.performanceMetrics.fps * 0.9 + currentFps * 0.1;
-    }
   }
 
   /**
@@ -1052,19 +1228,21 @@ export class CanvasRenderingService {
   }
 
   /**
-   * Render visual feedback overlays (selection indicators, creation preview, etc.)
+   * Render visual feedback overlays with improved coordinate transformations
    */
   private renderVisualFeedback(objects: PhysicsObject[]): void {
     if (!this.context) return;
 
     this.context.save();
 
-    // Apply viewport transformation
-    this.context.translate(
-      -this.viewport.x * this.viewport.scale + this.viewport.width / 2,
-      -this.viewport.y * this.viewport.scale + this.viewport.height / 2
-    );
-    this.context.scale(this.viewport.scale, this.viewport.scale);
+    // Get viewport state from viewport manager for consistent transformations
+    const viewportState = viewportManager.getViewportState();
+    const { center, zoom, canvasSize } = viewportState;
+
+    // Apply viewport transformation using viewport manager's coordinate system
+    this.context.translate(canvasSize.width / 2, canvasSize.height / 2);
+    this.context.scale(zoom, zoom);
+    this.context.translate(-center.x, -center.y);
 
     // Render selection indicators
     if (this.renderingOptions.showSelectionIndicators) {
@@ -1076,11 +1254,19 @@ export class CanvasRenderingService {
       this.renderCreationPreview();
     }
 
+    // Render hover indicators
+    if (
+      this.renderingOptions.showHoverStates &&
+      this.visualFeedbackState.hoveredObjectId
+    ) {
+      this.renderHoverIndicator(objects);
+    }
+
     this.context.restore();
   }
 
   /**
-   * Render selection indicators around selected objects
+   * Render selection indicators for selected objects
    */
   private renderSelectionIndicators(objects: PhysicsObject[]): void {
     if (!this.context) return;
@@ -1090,56 +1276,29 @@ export class CanvasRenderingService {
     );
 
     for (const obj of selectedObjects) {
-      this.renderSelectionIndicator(obj);
-    }
-  }
+      if (!this.isObjectInViewport(obj)) continue;
 
-  /**
-   * Render selection indicator for a single object
-   */
-  private renderSelectionIndicator(obj: PhysicsObject): void {
-    if (!this.context) return;
+      const { body } = obj;
+      const bounds = body.bounds;
 
-    const { body } = obj;
-    const bounds = body.bounds;
-    const padding = 8; // Padding around the object
+      this.context.save();
+      this.context.strokeStyle = '#00BFFF';
+      this.context.lineWidth = 3 / viewportManager.getViewportState().zoom; // Scale-independent line width
+      this.context.setLineDash([
+        10 / viewportManager.getViewportState().zoom,
+        5 / viewportManager.getViewportState().zoom,
+      ]);
 
-    this.context.save();
-
-    // Selection indicator style
-    this.context.strokeStyle = '#00BFFF';
-    this.context.lineWidth = 2;
-    this.context.setLineDash([8, 4]);
-
-    // Draw selection rectangle
-    this.context.strokeRect(
-      bounds.min.x - padding,
-      bounds.min.y - padding,
-      bounds.max.x - bounds.min.x + padding * 2,
-      bounds.max.y - bounds.min.y + padding * 2
-    );
-
-    // Draw corner handles
-    this.context.setLineDash([]);
-    this.context.fillStyle = '#00BFFF';
-    const handleSize = 6;
-    const corners = [
-      { x: bounds.min.x - padding, y: bounds.min.y - padding },
-      { x: bounds.max.x + padding, y: bounds.min.y - padding },
-      { x: bounds.max.x + padding, y: bounds.max.y + padding },
-      { x: bounds.min.x - padding, y: bounds.max.y + padding },
-    ];
-
-    for (const corner of corners) {
-      this.context.fillRect(
-        corner.x - handleSize / 2,
-        corner.y - handleSize / 2,
-        handleSize,
-        handleSize
+      // Draw selection rectangle around object bounds
+      this.context.strokeRect(
+        bounds.min.x,
+        bounds.min.y,
+        bounds.max.x - bounds.min.x,
+        bounds.max.y - bounds.min.y
       );
-    }
 
-    this.context.restore();
+      this.context.restore();
+    }
   }
 
   /**
@@ -1152,60 +1311,71 @@ export class CanvasRenderingService {
       this.visualFeedbackState.creationPreview;
 
     this.context.save();
-
-    // Preview style
     this.context.strokeStyle = '#FFD700';
     this.context.fillStyle = 'rgba(255, 215, 0, 0.2)';
-    this.context.lineWidth = 2;
-    this.context.setLineDash([4, 4]);
+    this.context.lineWidth = 2 / viewportManager.getViewportState().zoom;
+    this.context.setLineDash([
+      5 / viewportManager.getViewportState().zoom,
+      5 / viewportManager.getViewportState().zoom,
+    ]);
 
     // Calculate preview dimensions
-    const centerX = (startPosition.x + currentPosition.x) / 2;
-    const centerY = (startPosition.y + currentPosition.y) / 2;
     const width = Math.abs(currentPosition.x - startPosition.x);
     const height = Math.abs(currentPosition.y - startPosition.y);
+    const centerX = (startPosition.x + currentPosition.x) / 2;
+    const centerY = (startPosition.y + currentPosition.y) / 2;
 
     // Render preview based on type
-    switch (type) {
-      case 'rectangle':
-        this.context.fillRect(
-          centerX - width / 2,
-          centerY - height / 2,
-          width,
-          height
-        );
-        this.context.strokeRect(
-          centerX - width / 2,
-          centerY - height / 2,
-          width,
-          height
-        );
-        break;
-
-      case 'circle':
-        const radius = Math.min(width, height) / 2;
-        this.context.beginPath();
-        this.context.arc(centerX, centerY, radius, 0, Math.PI * 2);
-        this.context.fill();
-        this.context.stroke();
-        break;
-
-      default:
-        // Default to rectangle for other shapes
-        this.context.fillRect(
-          centerX - width / 2,
-          centerY - height / 2,
-          width,
-          height
-        );
-        this.context.strokeRect(
-          centerX - width / 2,
-          centerY - height / 2,
-          width,
-          height
-        );
-        break;
+    if (type === 'circle') {
+      const radius = Math.min(width, height) / 2;
+      this.context.beginPath();
+      this.context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+      this.context.fill();
+      this.context.stroke();
+    } else {
+      // Rectangle or other shapes
+      this.context.fillRect(
+        centerX - width / 2,
+        centerY - height / 2,
+        width,
+        height
+      );
+      this.context.strokeRect(
+        centerX - width / 2,
+        centerY - height / 2,
+        width,
+        height
+      );
     }
+
+    this.context.restore();
+  }
+
+  /**
+   * Render hover indicator for hovered object
+   */
+  private renderHoverIndicator(objects: PhysicsObject[]): void {
+    if (!this.context || !this.visualFeedbackState.hoveredObjectId) return;
+
+    const hoveredObject = objects.find(
+      (obj) => obj.id === this.visualFeedbackState.hoveredObjectId
+    );
+    if (!hoveredObject || !this.isObjectInViewport(hoveredObject)) return;
+
+    const { body } = hoveredObject;
+    const bounds = body.bounds;
+
+    this.context.save();
+    this.context.strokeStyle = '#FFD700';
+    this.context.lineWidth = 2 / viewportManager.getViewportState().zoom;
+
+    // Draw hover outline
+    this.context.strokeRect(
+      bounds.min.x - 2,
+      bounds.min.y - 2,
+      bounds.max.x - bounds.min.x + 4,
+      bounds.max.y - bounds.min.y + 4
+    );
 
     this.context.restore();
   }
@@ -1227,9 +1397,47 @@ export class CanvasRenderingService {
    * Dispose of resources and cleanup
    */
   public dispose(): void {
+    console.log('Disposing canvas rendering service');
+
+    // Stop rendering loop
     this.stopRendering();
+
+    // Clear references
     this.canvas = null;
     this.context = null;
+
+    // Reset state
+    this.isRendering = false;
+    this.performanceMetrics = {
+      fps: 0,
+      frameTime: 0,
+      objectsRendered: 0,
+      objectsCulled: 0,
+      lastFrameTimestamp: 0,
+    };
+
+    // Dispose viewport manager
+    viewportManager.dispose();
+  }
+
+  /**
+   * Handle device pixel ratio changes
+   */
+  public handlePixelRatioChange(): void {
+    console.log('Handling pixel ratio change');
+
+    // Reconfigure high DPI settings
+    this.configureHighDPI();
+
+    // Update viewport manager
+    viewportManager.handlePixelRatioChange();
+  }
+
+  /**
+   * Get current device pixel ratio
+   */
+  public getDevicePixelRatio(): number {
+    return window.devicePixelRatio || 1;
   }
 }
 

@@ -49,6 +49,16 @@ export interface Size {
 }
 
 /**
+ * Bounds rectangle
+ */
+export interface Bounds {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
  * Physics properties for objects
  */
 export interface ObjectProperties {

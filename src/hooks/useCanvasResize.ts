@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import {
   CanvasResizeHandler,
   createCanvasResizeHandler,
@@ -39,6 +39,7 @@ export function useCanvasResize(
   const { isMobile } = useBreakpoint();
   const resizeHandlerRef = useRef<CanvasResizeHandler | null>(null);
   const isInitializedRef = useRef(false);
+  const [isInitializedState, setIsInitializedState] = useState(false);
 
   // Default options with mobile optimizations
   const defaultOptions: UseCanvasResizeOptions = useMemo(
@@ -62,7 +63,9 @@ export function useCanvasResize(
   // Handle resize events
   const handleResize = useCallback(
     (data: ResizeEventData) => {
-      console.log('Canvas resize detected:', data);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Canvas resize detected:', data);
+      }
 
       // Update rendering service if enabled
       if (defaultOptions.updateRenderingService) {
@@ -97,7 +100,9 @@ export function useCanvasResize(
       return;
     }
 
-    console.log('Initializing canvas resize handler...');
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Initializing canvas resize handler...');
+    }
 
     // Create resize handler
     resizeHandlerRef.current = createCanvasResizeHandler(defaultOptions);
@@ -109,7 +114,10 @@ export function useCanvasResize(
       // Add resize callback
       resizeHandlerRef.current.addCallback(handleResize);
       isInitializedRef.current = true;
-      console.log('Canvas resize handler initialized successfully');
+      setIsInitializedState(true);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Canvas resize handler initialized successfully');
+      }
     } else {
       console.error('Failed to initialize resize handler:', initResult.error);
 
@@ -141,10 +149,12 @@ export function useCanvasResize(
           );
         }
 
-        console.log('Canvas resized (fallback):', {
-          width: rect.width,
-          height: rect.height,
-        });
+        if (process.env.NODE_ENV !== 'production') {
+          console.log('Canvas resized (fallback):', {
+            width: rect.width,
+            height: rect.height,
+          });
+        }
       };
 
       // Add fallback resize listener
@@ -161,6 +171,7 @@ export function useCanvasResize(
       } as CanvasResizeHandler;
 
       isInitializedRef.current = true;
+      setIsInitializedState(true);
     }
   }, [canvasRef, containerRef, defaultOptions, handleResize]);
 
@@ -199,6 +210,7 @@ export function useCanvasResize(
         resizeHandlerRef.current.dispose();
         resizeHandlerRef.current = null;
         isInitializedRef.current = false;
+        setIsInitializedState(false);
       }
     };
   }, []);
@@ -271,7 +283,7 @@ export function useCanvasResize(
 
   return {
     // State
-    isInitialized: isInitializedRef.current,
+    isInitialized: isInitializedState,
 
     // Methods
     forceResize,

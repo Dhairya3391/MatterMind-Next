@@ -5,6 +5,7 @@ import { usePhysicsStore } from '@/lib/stores/physics-store';
 import { useUIStore } from '@/lib/stores/ui-store';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useMobileOptimization } from '@/lib/utils/mobile-optimization';
+import { useViewportManager } from '@/hooks/useViewportManager';
 import type { Position, ObjectType, ObjectConfig } from '@/lib/types/physics';
 import { ToolType, NotificationType } from '@/lib/types/ui';
 
@@ -17,6 +18,8 @@ export function useObjectCreation() {
   const { isMobile, hasTouch } = useBreakpoint();
   const { performanceSettings, shouldReduceAnimations } =
     useMobileOptimization();
+  const { constrainPositionToViewport, ensurePositionVisible } =
+    useViewportManager();
 
   // Check if active tool is an object creation tool
   const isCreationTool = useCallback((tool: ToolType): boolean => {
@@ -80,11 +83,17 @@ export function useObjectCreation() {
           performanceSettings.renderQuality === 'low' ? 0.8 : 1;
         const finalSize = baseSize * sizeMultiplier;
 
+        // Ensure position is within viewport bounds
+        const constrainedPosition = constrainPositionToViewport(worldPos, {
+          width: finalSize,
+          height: finalSize,
+        });
+
         const config: ObjectConfig = {
           type: objectType,
           material: 'wood', // Default material - can be made configurable later
           properties: {
-            position: worldPos,
+            position: constrainedPosition,
             size: { width: finalSize, height: finalSize },
           },
         };
@@ -92,6 +101,9 @@ export function useObjectCreation() {
         const result = await createObject(config);
 
         if (result.success) {
+          // Ensure the created object is visible
+          ensurePositionVisible(constrainedPosition, true);
+
           // Provide haptic feedback for successful creation
           if (hasTouch) {
             triggerHapticFeedback('medium');
@@ -134,6 +146,8 @@ export function useObjectCreation() {
       hasTouch,
       triggerHapticFeedback,
       shouldReduceAnimations,
+      constrainPositionToViewport,
+      ensurePositionVisible,
     ]
   );
 

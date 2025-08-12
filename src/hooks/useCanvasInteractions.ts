@@ -6,6 +6,7 @@ import { useUIStore } from '@/lib/stores/ui-store';
 import { canvasRenderingService } from '@/lib/services/canvas-rendering-service';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useObjectCreation } from '@/hooks/useObjectCreation';
+import { useViewportManager } from '@/hooks/useViewportManager';
 import type { Position, ObjectType } from '@/lib/types/physics';
 import { ToolType, NotificationType, type GestureData } from '@/lib/types/ui';
 
@@ -46,6 +47,7 @@ export function useCanvasInteractions(
     triggerHapticFeedback,
     createObjectAtPosition,
   } = useObjectCreation();
+  const { screenToWorld, ensurePositionVisible } = useViewportManager();
 
   // Mouse interaction state
   const [mouseState, setMouseState] = useState<MouseState>({
@@ -91,10 +93,7 @@ export function useCanvasInteractions(
     [canvasRef]
   );
 
-  // Convert screen coordinates to world coordinates
-  const screenToWorld = useCallback((screenPos: Position): Position => {
-    return canvasRenderingService.screenToWorld(screenPos.x, screenPos.y);
-  }, []);
+  // Use viewport manager for coordinate conversion
 
   // Find object at world position
   const findObjectAtPosition = useCallback(
@@ -382,6 +381,8 @@ export function useCanvasInteractions(
         const objectType = toolToObjectType(activeTool);
         if (objectType) {
           createObjectAtPosition(worldPos, objectType);
+          // Ensure the created object is visible
+          ensurePositionVisible(worldPos, true);
         }
       }
     },
@@ -400,6 +401,7 @@ export function useCanvasInteractions(
       isCreationTool,
       toolToObjectType,
       createObjectAtPosition,
+      ensurePositionVisible,
     ]
   );
 

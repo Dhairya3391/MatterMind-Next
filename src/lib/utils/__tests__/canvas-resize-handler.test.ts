@@ -20,6 +20,11 @@ class MockResizeObserver {
     // Mock implementation
   }
 
+  unobserve(_target: Element) {
+    // Reference parameter to satisfy unused var rule
+    void _target;
+  }
+
   disconnect() {
     // Mock implementation
   }
@@ -58,8 +63,10 @@ describe('CanvasResizeHandler', () => {
     // Mock getContext
     const mockContext = {
       scale: vi.fn(),
-    };
-    vi.spyOn(canvas, 'getContext').mockReturnValue(mockContext as any);
+    } satisfies Partial<CanvasRenderingContext2D>;
+    vi.spyOn(canvas, 'getContext').mockReturnValue(
+      mockContext as unknown as CanvasRenderingContext2D
+    );
 
     // Create mock container
     container = document.createElement('div');
@@ -95,12 +102,14 @@ describe('CanvasResizeHandler', () => {
     it('should fail initialization without ResizeObserver support', () => {
       // Temporarily remove ResizeObserver
       const originalResizeObserver = window.ResizeObserver;
-      delete (window as any).ResizeObserver;
+      delete (window as unknown as { ResizeObserver?: unknown }).ResizeObserver;
 
       const result = resizeHandler.initialize(canvas, container);
 
       expect(result.success).toBe(false);
-      expect(result.error?.code).toBe('RESIZE_OBSERVER_NOT_SUPPORTED');
+      if (!result.success) {
+        expect(result.error.code).toBe('RESIZE_OBSERVER_NOT_SUPPORTED');
+      }
 
       // Restore ResizeObserver
       window.ResizeObserver = originalResizeObserver;

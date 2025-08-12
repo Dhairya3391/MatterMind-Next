@@ -27,7 +27,9 @@ interface PhysicsCanvasProps {
 export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isInitialized, setIsInitialized] = useState(false);
+  // Track initialization stages separately to avoid skipping canvas init
+  const [engineInitialized, setEngineInitialized] = useState(false);
+  const [canvasInitialized, setCanvasInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initializationStarted = useRef(false);
 
@@ -108,19 +110,23 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     const initializeEngine = () => {
       try {
         setLoadingState('physics-engine', 'loading');
-        console.log('Initializing physics engine...');
+        if (process.env.NODE_ENV !== 'production') {
+          console.log('Initializing physics engine...');
+        }
 
         const result = physicsEngineService.initialize();
 
         if (result.success) {
-          console.log('Physics engine initialized successfully');
+          if (process.env.NODE_ENV !== 'production') {
+            console.log('Physics engine initialized successfully');
+          }
           // Set the engine in the physics store
           const engine = physicsEngineService.getEngine();
           if (engine) {
             usePhysicsStore.getState().setEngine(engine);
           }
           setLoadingState('physics-engine', 'success');
-          setIsInitialized(true);
+          setEngineInitialized(true);
         } else {
           console.error('Failed to initialize physics engine:', result.error);
           setError(
@@ -142,13 +148,17 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
 
   // Initialize canvas and rendering service (only after engine is ready)
   useEffect(() => {
-    if (isInitialized) {
-      console.log('Canvas already initialized, skipping');
+    if (canvasInitialized) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Canvas already initialized, skipping');
+      }
       return;
     }
 
-    if (!engine) {
-      console.log('Engine not ready, waiting...');
+    if (!engine || !engineInitialized) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Engine not ready, waiting...');
+      }
       return;
     }
 
@@ -156,20 +166,26 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     const container = containerRef.current;
 
     if (!canvas || !container) {
-      console.log('Canvas or container not ready');
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Canvas or container not ready');
+      }
       return;
     }
 
     // Wait for resize handler to be initialized
     if (!isResizeInitialized) {
-      console.log('Resize handler not ready, waiting...');
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Resize handler not ready, waiting...');
+      }
       return;
     }
 
     const initializeCanvas = async () => {
       try {
         setLoadingState('canvas-rendering', 'loading');
-        console.log('Initializing canvas rendering...');
+        if (process.env.NODE_ENV !== 'production') {
+          console.log('Initializing canvas rendering...');
+        }
 
         // Initialize rendering service (canvas size is handled by resize handler)
         const initResult = canvasRenderingService.initialize(canvas);
@@ -211,9 +227,11 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
           return;
         }
 
-        console.log('Canvas rendering initialized and started successfully');
+        if (process.env.NODE_ENV !== 'production') {
+          console.log('Canvas rendering initialized and started successfully');
+        }
         setLoadingState('canvas-rendering', 'success');
-        setIsInitialized(true);
+        setCanvasInitialized(true);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
@@ -229,7 +247,8 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
     setLoadingState,
     isMobile,
     performanceSettings.renderQuality,
-    isInitialized,
+    engineInitialized,
+    canvasInitialized,
     isResizeInitialized,
     objects,
   ]);
@@ -237,7 +256,9 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
   // Cleanup on component unmount
   useEffect(() => {
     return () => {
-      console.log('Component unmounting, cleaning up...');
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Component unmounting, cleaning up...');
+      }
       const stopResult = canvasRenderingService.stopRendering();
       if (!stopResult.success) {
         console.warn('Failed to stop rendering:', stopResult.error);
@@ -307,7 +328,8 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
             onClick={() => {
               setError(null);
               initializationStarted.current = false;
-              setIsInitialized(false);
+              setEngineInitialized(false);
+              setCanvasInitialized(false);
             }}
             className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
           >
@@ -319,7 +341,7 @@ export function PhysicsCanvas({ className }: PhysicsCanvasProps) {
   }
 
   // Loading state
-  if (!isInitialized || isLoading()) {
+  if (!canvasInitialized || isLoading()) {
     return (
       <div
         className={cn(

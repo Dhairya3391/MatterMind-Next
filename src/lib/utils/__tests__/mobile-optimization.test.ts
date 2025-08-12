@@ -68,19 +68,27 @@ describe('Mobile Optimization Utilities', () => {
 
       // Mock the addEventListener to immediately call the handler
       let touchHandler: (() => void) | null = null;
-      mockWindow.addEventListener = vi.fn((event, handler) => {
-        if (event === 'touchstart') {
-          touchHandler = handler as () => void;
+      mockWindow.addEventListener = vi.fn(
+        (event: string, handler: EventListenerOrEventListenerObject) => {
+          if (event === 'touchstart') {
+            if (typeof handler === 'function') {
+              touchHandler = () => handler(new Event('touchstart'));
+            } else if (handler && 'handleEvent' in handler) {
+              touchHandler = () =>
+                (handler as EventListenerObject).handleEvent(
+                  new Event('touchstart')
+                );
+            }
+          }
         }
-      });
+      );
 
       // Initialize haptic feedback system
       initializeHapticFeedback();
 
       // Simulate user interaction by calling the touch handler
-      if (touchHandler) {
-        touchHandler();
-      }
+      const maybeRun = touchHandler as unknown as (() => void) | null;
+      if (maybeRun) maybeRun();
 
       // Test light haptic
       haptic.light();
